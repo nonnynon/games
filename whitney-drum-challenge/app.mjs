@@ -2,7 +2,7 @@ import {timingError,rankScores,formatError,csvCell,validScore} from './core.mjs'
 const $=id=>document.getElementById(id), audience=new URLSearchParams(location.search).has('audience');
 const KEY='whitney-drum-v1', LIVE=KEY+'-live';
 let scores=[],ctx,buffer,source,gain,stream,micSource,detector,run=null,playback=null,pending=null,token=0,loadGeneration=0,fileState='empty',loadedFileName='',connecting=false,workletLoaded=false,detectedHits=0;
-let view={name:'',phase:'พร้อมเมื่อคุณพร้อม',errorMs:null,demo:false,elapsed:0,duration:0,target:null};
+let view={name:'',phase:'พร้อมเมื่อคุณพร้อม',errorMs:null,demo:false,elapsed:0,duration:0,target:null,playing:false};
 let channel;try{channel=new BroadcastChannel(KEY);}catch{}
 function notice(s){$('notice').textContent=s;}
 function load(){try{const data=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(data)||!data.every(validScore))throw Error();scores=data;}catch{notice('อ่านคะแนนเดิมไม่ได้ — ไม่เขียนทับข้อมูลเดิม กรุณาสำรองข้อมูลก่อน');scores=[];storageBroken=true;}}
@@ -18,25 +18,25 @@ function renderTarget(v){
  marker.style.left=valid?(v.target/v.duration*100)+'%':'';
  label.textContent=valid?'เป้าหมาย '+v.target.toFixed(3)+' s':'';
 }
-function renderView(v){renderTarget(v);$('playerDisplay').textContent=v.name||'รอผู้เล่นคนต่อไป';$('state').textContent=v.demo?'DEMO / ไม่ใช่คะแนนจริง':v.phase;$('result').textContent=v.errorMs===null?'—':formatError(v.errorMs);$('result').classList.toggle('reveal',v.errorMs!==null);$('resultLabel').textContent=v.errorMs===null?'ระยะห่างจากบีตเป้าหมาย':(Math.abs(v.errorMs)<0.5?'ตรงบีตตามค่าที่แสดง':v.errorMs<0?'เร็วกว่าเป้าหมาย':'ช้ากว่าเป้าหมาย')+(v.demo?' · เดโม ไม่บันทึก':'');$('clock').textContent=clock(v.elapsed);$('progress').style.width=(v.duration?Math.min(100,v.elapsed/v.duration*100):0)+'%';}
+function renderView(v){renderTarget(v);$('playerDisplay').textContent=v.name||'รอผู้เล่นคนต่อไป';$('state').textContent=v.demo?'DEMO / ไม่ใช่คะแนนจริง':v.phase;$('result').textContent=v.errorMs===null?'—':formatError(v.errorMs);$('result').classList.toggle('reveal',v.errorMs!==null);$('resultLabel').textContent=v.errorMs===null?'ระยะห่างจากบีตเป้าหมาย':(Math.abs(v.errorMs)<0.5?'ตรงบีตตามค่าที่แสดง':v.errorMs<0?'เร็วกว่าเป้าหมาย':'ช้ากว่าเป้าหมาย')+(v.demo?' · เดโม ไม่บันทึก':'');if(audience){$('playingStatus').hidden=!(v.playing===true&&Date.now()-lastContact<=6000);}else{$('clock').textContent=clock(v.elapsed);$('progress').style.width=(v.duration?Math.min(100,v.elapsed/v.duration*100):0)+'%';}}
 function publish(){if(audience)return;const snapshot={view,scores,updated:Date.now()};channel?.postMessage({type:'state',snapshot});try{localStorage.setItem(LIVE,JSON.stringify(snapshot));}catch{} }
 let lastContact=0;
-function receive(s){if(!s||!Array.isArray(s.scores)||!s.scores.every(validScore)||!s.view)return;scores=s.scores;view=s.view;lastContact=Date.now();renderScores();renderView(view);notice('');}
-channel&&(channel.onmessage=e=>{if(audience&&e.data.type==='state')receive(e.data.snapshot);if(!audience&&e.data.type==='hello')publish();});
+function receive(s){if(!s||!Array.isArray(s.scores)||!s.scores.every(validScore)||!s.view)return;scores=s.scores;view=s.view;lastContact=Number.isFinite(s.updated)?Math.min(Date.now(),s.updated):0;renderScores();renderView(view);notice('');}
+channel&&(channel.onmessage=e=>{if(audience&&e.data.type==='state')receive(e.data.snapshot);if(!audience&&e.data.type==='hello'){localView();publish();}});
 window.addEventListener('storage',e=>{if(audience&&e.key===LIVE){try{receive(JSON.parse(e.newValue));}catch{}}});
 $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{notice('เปิดเต็มจอไม่ได้ ใช้เมนูเต็มจอของเบราว์เซอร์แทน');}};
 if(!audience){
  const marker=document.createElement('i');marker.id='targetMark';marker.hidden=true;marker.setAttribute('aria-hidden','true');$('track').append(marker);
  const label=document.createElement('span');label.id='targetLabel';label.hidden=true;$('trackLabel').append(label);
- $('setup').hidden=false;
+ $('setup').hidden=false;$('track').hidden=false;$('trackLabel').hidden=false;
 }
 renderScores();renderView(view);
-if(audience){document.body.classList.add('audience');$('role').textContent='LIVE AUDIENCE';try{const s=JSON.parse(localStorage.getItem(LIVE));receive(s);lastContact=s?.updated||0;}catch{}channel?.postMessage({type:'hello'});setInterval(()=>{channel?.postMessage({type:'hello'});if(Date.now()-lastContact>6000)notice('รอเชื่อมต่อจอผู้ควบคุม — กำลังแสดงข้อมูลล่าสุด');},2000);
+if(audience){document.body.classList.add('audience');$('role').textContent='LIVE AUDIENCE';try{const s=JSON.parse(localStorage.getItem(LIVE));receive(s);}catch{}channel?.postMessage({type:'hello'});setInterval(()=>{channel?.postMessage({type:'hello'});if(Date.now()-lastContact>6000){$('playingStatus').hidden=true;notice('รอเชื่อมต่อจอผู้ควบคุม — กำลังแสดงข้อมูลล่าสุด');}},2000);
 }else{
 $('backToHub').hidden=false;
 $('audience').onclick=()=>{const w=window.open(new URL('?audience=1',location.href),'whitney-audience','popup,width=1280,height=800');if(!w)notice('หน้าต่างถูกบล็อก: อนุญาตป๊อปอัป แล้วกดเปิดจอผู้ชมอีกครั้ง');else{publish();notice('ลากหน้าต่างผู้ชมไปจอ HDMI (โหมดขยายจอ) แล้วกดเต็มจอที่หน้าต่างนั้น');}};
-async function audio(){if(!isSecureContext)throw Error('ต้องใช้ HTTPS หรือ localhost');if(!window.AudioContext)throw Error('เบราว์เซอร์นี้ไม่รองรับ Web Audio — ใช้ Chrome / Edge รุ่นปัจจุบัน');if(!ctx){ctx=new AudioContext({latencyHint:'interactive'});gain=ctx.createGain();gain.gain.value=Number($('volume').value);gain.connect(ctx.destination);ctx.onstatechange=()=>{if(playback&&ctx.state!=='running')notice('เสียงถูกพักโดยเบราว์เซอร์ — ผลที่ล็อกไว้ยังคงอยู่ กดเริ่มใหม่หากต้องการยกเลิก');};}await ctx.resume();if(ctx.state!=='running')throw Error('เสียงยังถูกพัก — คลิกอีกครั้งเพื่อเปิดเสียง และตรวจการอนุญาตเสียงของเบราว์เซอร์');return ctx;}
-function localView(){renderView(view);}
+async function audio(){if(!isSecureContext)throw Error('ต้องใช้ HTTPS หรือ localhost');if(!window.AudioContext)throw Error('เบราว์เซอร์นี้ไม่รองรับ Web Audio — ใช้ Chrome / Edge รุ่นปัจจุบัน');if(!ctx){ctx=new AudioContext({latencyHint:'interactive'});gain=ctx.createGain();gain.gain.value=Number($('volume').value);gain.connect(ctx.destination);ctx.onstatechange=()=>{localView();publish();if(playback&&ctx.state!=='running')notice('เสียงถูกพักโดยเบราว์เซอร์ — ผลที่ล็อกไว้ยังคงอยู่ กดเริ่มใหม่หากต้องการยกเลิก');};}await ctx.resume();if(ctx.state!=='running')throw Error('เสียงยังถูกพัก — คลิกอีกครั้งเพื่อเปิดเสียง และตรวจการอนุญาตเสียงของเบราว์เซอร์');return ctx;}
+function localView(){view.playing=!!(playback&&ctx?.state==='running'&&ctx.currentTime>=playback.startTime&&ctx.currentTime<playback.startTime+playback.duration);renderView(view);}
 function lock(on){for(const id of ['audioSettings','micSettings'])$(id).disabled=on||!!playback;$('name').disabled=on||!!pending;$('start').disabled=on||fileState==='loading';$('negative').disabled=on||fileState==='loading';$('stop').disabled=!playback;$('demo').disabled=on||!!playback;}
 function stopSource(){if(source){source.onended=null;try{source.stop();}catch{}source.disconnect();source=null;}playback=null;}
 function cancel(message='พร้อมเมื่อคุณพร้อม'){token++;stopSource();run=null;pending=null;view={...view,name:$('name').value.trim(),phase:message,errorMs:null,demo:false,elapsed:0};$('confirm').disabled=true;lock(false);localView();publish();}
@@ -63,6 +63,6 @@ $('name').oninput=()=>{if(!run&&!pending){view={...view,name:$('name').value.tri
 $('demo').onclick=()=>{if(playback)return;const ms=Number($('demoError').value);if(!$('demoError').value.trim()||!Number.isFinite(ms)||Math.abs(ms)>9999)return notice('ใส่ผลเดโมระหว่าง -9999 ถึง 9999 ms');cancel();view={...view,name:'ผู้เล่นสาธิต',phase:'DEMO',demo:true,errorMs:ms};localView();publish();};
 $('export').onclick=()=>{const rows=[['rank','name','error_ms','absolute_error_ms','confirmed_at','target_seconds','correction_ms','file'],...rankScores(scores).map((s,i)=>[i+1,s.name,s.errorMs,Math.abs(s.errorMs),new Date(s.createdAt).toISOString(),s.target,s.correction,s.file])];const blob=new Blob(['﻿'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='whitney-scores.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 setInterval(()=>{if(playback){view.elapsed=Math.min(playback.duration,Math.max(0,ctx.currentTime-playback.startTime));localView();}publish();},200);
-window.addEventListener('beforeunload',()=>{stopSource();disconnect();});
+window.addEventListener('beforeunload',()=>{stopSource();view.playing=false;publish();disconnect();});
 publish();
 }

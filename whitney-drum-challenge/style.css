@@ -4,3 +4,8 @@
 input::file-selector-button{font:inherit}
 
 #targetMark{position:absolute;top:-5px;width:2px;height:16px;background:var(--gold);transform:translateX(-50%)}#targetLabel{color:var(--gold)}#targetMark[hidden],#targetLabel[hidden],#setup[hidden],body.audience #targetMark,body.audience #targetLabel{display:none}
+
+/* Audience timing stays absent even before modules load. Only Mod unhides it. */
+#track[hidden],#trackLabel[hidden],#playingStatus[hidden],body.audience #track,body.audience #trackLabel{display:none}
+body.audience .player{font-size:clamp(36px,4.5vw,76px);font-weight:700;line-height:1.35;color:var(--text);min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#playingStatus{font-size:14px;line-height:1.6;color:var(--muted);margin:12px 0 22px;animation:none;transition:none}

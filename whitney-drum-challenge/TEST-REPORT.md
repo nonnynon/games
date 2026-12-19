@@ -1,11 +1,5 @@
-# Verification — 2026-12-19
+# Audience release test report
 
-Original baseline: 39/39 passed before modification. Final: 53/53 passed, 0 failed/skipped. Command: `node --check app.mjs && node --check onset-worklet.js && node --test *.test.mjs`. Raw output: test-output.txt.
+Baseline 53/53; final 62/62 passed, no skipped/cancelled/failed tests. See test-output.txt, baseline-test-output.txt and syntax-output.txt.
 
-All 39 original cases retained; changed expectations only for shared provisional results and seconds formatting. Added 14 cases covering identical Mod/Audience results and cancellation; legacy ms storage and CSV headers; failed persistence; deferred read/decode across mic connection/restart; rapid reselection with stale success/failure; latest-loading lock; same-file retry and picker cancellation; empty selection; headings/order/role controls; Stop before/after hit/confirmation, elapsed freeze, stale callbacks, and fresh starts.
-
-Application tests execute actual app source in Node VM with stub DOM/Web Audio/timers/storage/BroadcastChannel. Six onset tests execute actual worklet with deterministic synthetic sample data. These are not browser or physical audio tests.
-
-Real browser smoke ATTEMPTED: browser available; navigation to http://127.0.0.1:18089/games/whitney-drum-challenge/ blocked by policy. No bypass attempted. Temporary server stopped. Browser rendering, real codec decode, permissions, native file-picker behavior, cross-window delivery timing, microphone/speakers, acoustic rejection, latency calibration and HDMI remain unverified.
-
-No installation, commit, push or deployment. See RELEASE-20261219.md for exact files and install steps.
+Nine added audience tests, retaining earlier regressions except replacing an obsolete audience-clock expectation with suppression assertions. DOM/Web Audio are deterministic Node VM stubs; no real rendering or acoustic proof. Browser smoke not repeated because localhost navigation was already policy-blocked; no bypass attempted. Full verification scope and installation instructions: AUDIENCE-RELEASE-20261219.md.

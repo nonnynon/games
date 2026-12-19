@@ -6,7 +6,7 @@ import * as core from './core.mjs';
 const html=await readFile(new URL('./index.html',import.meta.url),'utf8');
 const app=await readFile(new URL('./app.mjs',import.meta.url),'utf8');
 const css=await readFile(new URL('./style.css',import.meta.url),'utf8');
-function harness({audience=false,denied=false,decodeFail=false,storageFail=false,storedScores=[],decode=null,writeFail=false}={}){
+function harness({audience=false,denied=false,decodeFail=false,storageFail=false,storedScores=[],decode=null,writeFail=false,storedLive=null}={}){
  const nodes=new Map();
  function element(){return {value:'',textContent:'',hidden:false,disabled:false,style:{},children:[],options:[],classList:{add(){},toggle(){}},setAttribute(){},append(e){if(e.id)nodes.set(e.id,e);this.children.push(e);this.options.push(e);},replaceChildren(){this.children=[];this.options=[];}};}
  for(const m of html.matchAll(/id="([^"]+)"[^>]*>/g)){const e=element();e.value=m[0].match(/value="([^"]*)"/)?.[1]||'';e.hidden=/ hidden/.test(m[0]);e.disabled=/ disabled/.test(m[0]);nodes.set(m[1],e);}
@@ -14,7 +14,7 @@ function harness({audience=false,denied=false,decodeFail=false,storageFail=false
  const stats={resume:0,decode:0,start:0,mic:0,worklet:[],messages:[],sources:[],intervals:[],stored:new Map()};let detector,contextAudio;let id=0;
  class AudioContext {constructor(){contextAudio=this;}state='suspended';currentTime=1;destination={};audioWorklet={addModule:async url=>stats.worklet.push(url.href)};async resume(){stats.resume++;this.state='running';}createGain(){return {gain:{},connect(){}};}async decodeAudioData(){stats.decode++;if(decodeFail)throw Error('decode failed');return decode?await decode():{duration:30};}createBufferSource(){const s={stops:0,disconnections:0,connect(){},disconnect(){this.disconnections++;},start(time){stats.start++;this.startTime=time;},stop(){this.stops++;},end(){this.onended?.();}};stats.sources.push(s);return s;}createMediaStreamSource(){return {connect(){},disconnect(){}};}}
  const track={readyState:'live',stop(){}};
- const sandbox={...core,URL,URLSearchParams,console,crypto:{randomUUID:()=> 'test-id-'+(++id)},isSecureContext:true,location:{protocol:'http:',search:audience?'?audience=1':'',href:'http://localhost:8080/games/whitney-drum-challenge/'},document:{getElementById:$,querySelectorAll:()=>[...nodes.values()],querySelector:()=>element(),createElement:element,body:{classList:{add(){}}}},navigator:{mediaDevices:{getUserMedia:async()=>{stats.mic++;if(denied)throw Object.assign(Error('denied'),{name:'NotAllowedError'});return {getTracks:()=>[track],getAudioTracks:()=>[track]};},enumerateDevices:async()=>[]}},AudioContext,AudioWorkletNode:class {constructor(){detector=this;this.port={postMessage(){}};}connect(){}disconnect(){}},BroadcastChannel:class {postMessage(m){stats.messages.push(structuredClone(m));}},localStorage:{getItem(key){if(storageFail)throw Error('blocked');return key==='whitney-drum-v1'?JSON.stringify(storedScores):null;},setItem(key,value){if(writeFail&&key==='whitney-drum-v1')throw Error('full');stats.stored.set(key,value);}},setInterval(fn){stats.intervals.push(fn);},setTimeout(){},addEventListener(){},open:()=>null};sandbox.window=sandbox;
+ const sandbox={...core,URL,URLSearchParams,console,crypto:{randomUUID:()=> 'test-id-'+(++id)},isSecureContext:true,location:{protocol:'http:',search:audience?'?audience=1':'',href:'http://localhost:8080/games/whitney-drum-challenge/'},document:{getElementById:$,querySelectorAll:()=>[...nodes.values()],querySelector:()=>element(),createElement:element,body:{classList:{add(){}}}},navigator:{mediaDevices:{getUserMedia:async()=>{stats.mic++;if(denied)throw Object.assign(Error('denied'),{name:'NotAllowedError'});return {getTracks:()=>[track],getAudioTracks:()=>[track]};},enumerateDevices:async()=>[]}},AudioContext,AudioWorkletNode:class {constructor(){detector=this;this.port={postMessage(){}};}connect(){}disconnect(){}},BroadcastChannel:class {postMessage(m){stats.messages.push(structuredClone(m));}},localStorage:{getItem(key){if(storageFail)throw Error('blocked');return key==='whitney-drum-v1'?JSON.stringify(storedScores):JSON.stringify(storedLive);},setItem(key,value){if(writeFail&&key==='whitney-drum-v1')throw Error('full');stats.stored.set(key,value);}},setInterval(fn){stats.intervals.push(fn);},setTimeout(){},addEventListener(){},open:()=>null};sandbox.window=sandbox;
  const context=vm.createContext(sandbox);
  return {$,nodes,stats,context,track,audio:()=>contextAudio,tick:time=>{contextAudio.currentTime=time;stats.intervals.forEach(fn=>fn());},hit:time=>detector.port.onmessage({data:{type:'hit',time}})};
 }
@@ -72,7 +72,7 @@ test('audience never creates target cue nodes on startup or incoming snapshots',
  const h=boot({audience:true});
  const check=()=>{assert.equal(h.nodes.has('targetMark'),false);assert.equal(h.nodes.has('targetLabel'),false);assert.equal(h.$('setup').hidden,true);assert.equal(h.$('target').oninput,undefined);};
  check();vm.runInContext("receive({scores:[],view:{name:'Player',phase:'Playing',errorMs:null,demo:false,elapsed:15,duration:30,target:11.454}})",h.context);check();
- assert.equal(h.$('clock').textContent,'00:15');assert.equal(h.$('progress').style.width,'50%');
+ assert.equal(h.$('track').hidden,true);assert.equal(h.$('trackLabel').hidden,true);assert.equal(h.$('progress').style.width,undefined);
 });
 
 // Dec 19 regressions: deterministic DOM/Web Audio stubs, not hardware/browser tests.
@@ -92,3 +92,47 @@ test('requested headings and mic-first order; stop moderator-only and disabled a
 test('stop before hit closes attempt, freezes clock, ignores stale hit/end, next source starts at beginning',async()=>{const h=await playing();assert.equal(h.$('stop').disabled,false);const old=h.stats.sources[0],end=old.onended;h.tick(6.15);h.$('stop').onclick();assert.equal(h.$('stop').disabled,true);assert.equal(old.stops,1);assert.equal(snapshot(h).view.elapsed,5);h.tick(20);h.hit(12.757);end();assert.equal(snapshot(h).view.elapsed,5);assert.equal(h.$('confirm').disabled,true);assert.equal(snapshot(h).scores.length,0);await h.$('start').onclick();assert.equal(h.stats.start,2);assert.equal(snapshot(h).view.elapsed,0);assert.equal(h.stats.sources[1].startTime,20.15);});
 test('stop after provisional or confirmed hit preserves result and confirmability, storage and frozen elapsed',async()=>{for(const confirmed of [false,true]){const h=await playing(),a=boot({audience:true});h.tick(12.757);h.hit(12.757);if(confirmed)h.$('confirm').onclick();h.tick(15);h.$('stop').onclick();const elapsed=snapshot(h).view.elapsed;h.tick(100);deliver(h,a);assert.equal(snapshot(h).view.elapsed,elapsed);assert.equal(h.$('result').textContent,'+0.153 s');assert.equal(a.$('result').textContent,h.$('result').textContent);assert.equal(h.$('confirm').disabled,confirmed);assert.equal(h.$('name').disabled,!confirmed);h.$('confirm').onclick();h.$('confirm').onclick();assert.equal(snapshot(h).scores.length,1);assert.equal(h.stats.sources[0].stops,1);h.$('stop').onclick();assert.equal(h.stats.sources[0].stops,1);}});
 test('stop enabled throughout hit/confirm playback; natural end disables it',async()=>{const h=await playing();h.hit(12.757);assert.equal(h.$('stop').disabled,false);h.$('confirm').onclick();assert.equal(h.$('stop').disabled,false);active(h);h.stats.sources[0].end();assert.equal(h.$('stop').disabled,true);});
+
+// Audience-only refinement regressions.
+test('time UI and playing indicator hidden in raw HTML, failed startup and audience; Mod restores time',()=>{
+ for(const h of [harness(),boot({audience:true})])for(const id of ['track','trackLabel','playingStatus'])assert.equal(h.$(id).hidden,true);
+ const h=harness({audience:true});h.context.location.protocol='file:';vm.runInContext(html.split('<script>')[1].split('</script>')[0],h.context);assert.equal(h.$('track').hidden,true);assert.equal(h.$('trackLabel').hidden,true);
+ assert.ok(css.includes('#track[hidden],#trackLabel[hidden]'));assert.ok(css.includes('body.audience #track,body.audience #trackLabel{display:none}'));
+ const mod=boot();assert.equal(mod.$('track').hidden,false);assert.equal(mod.$('trackLabel').hidden,false);assert.equal(mod.$('playingStatus').hidden,true);
+});
+test('static indicator starts only with playback and survives first hit, confirm and name edit; Mod cues unchanged',async()=>{
+ const h=await playing(),a=boot({audience:true});deliver(h,a);assert.equal(a.$('playingStatus').hidden,true);h.tick(2);deliver(h,a);assert.equal(a.$('playingStatus').hidden,false);
+ h.hit(2);deliver(h,a);assert.equal(a.$('playingStatus').hidden,false);h.$('confirm').onclick();deliver(h,a);assert.equal(a.$('playingStatus').hidden,false);
+ h.$('name').value='Next';h.$('name').oninput();deliver(h,a);assert.equal(a.$('playingStatus').hidden,false);h.tick(20);deliver(h,a);assert.equal(a.$('playingStatus').hidden,false);
+ assert.equal(h.$('clock').textContent,'00:18');assert.equal(h.$('targetLabel').textContent,'เป้าหมาย 11.454 s');assert.equal(h.$('targetMark').hidden,false);assert.equal(h.$('playingStatus').hidden,true);
+ assert.equal(a.$('track').hidden,true);assert.equal(a.$('trackLabel').hidden,true);assert.equal(a.$('clock').textContent,'');assert.equal(a.$('progress').style.width,undefined);
+ assert.ok(html.includes('<p id="playingStatus" hidden>♫ กำลังเล่นเพลง</p>'));assert.match(css,/#playingStatus{[^}]*animation:none;transition:none/);assert.ok(!app.includes("$('playingStatus').textContent"));
+});
+test('indicator clears for stop, cancel, natural end both before and after scoring',async()=>{
+ for(const action of ['stop','restart','end'])for(const scored of [false,true]){const h=await playing(),a=boot({audience:true});h.tick(3);if(scored){h.hit(3);h.$('confirm').onclick();}deliver(h,a);assert.equal(a.$('playingStatus').hidden,false);if(action==='end')h.stats.sources[0].end();else h.$(action).onclick();deliver(h,a);assert.equal(a.$('playingStatus').hidden,true);assert.equal(snapshot(h).scores.length,scored?1:0);}
+});
+test('suspension/interruption/closed state hide indicator immediately; resumed playback restores it',async()=>{
+ const h=await playing(),a=boot({audience:true});h.tick(3);h.hit(3);for(const state of ['suspended','interrupted','closed']){h.audio().state=state;h.audio().onstatechange();deliver(h,a);assert.equal(a.$('playingStatus').hidden,true);assert.equal(h.$('confirm').disabled,false);h.audio().state='running';h.audio().onstatechange();deliver(h,a);assert.equal(a.$('playingStatus').hidden,false);}h.tick(32);deliver(h,a);assert.equal(a.$('playingStatus').hidden,true);
+});
+test('stale cached, disconnected and old-version snapshots never leave playing status visible',async()=>{
+ const h=await playing(),a=boot({audience:true});h.tick(3);deliver(h,a);assert.equal(a.$('playingStatus').hidden,false);
+ vm.runInContext('lastContact=Date.now()-6001',a.context);a.stats.intervals.forEach(fn=>fn());assert.equal(a.$('playingStatus').hidden,true);assert.match(a.$('notice').textContent,/รอเชื่อมต่อ/);
+ deliver(h,a);assert.equal(a.$('playingStatus').hidden,false);a.context.incoming.updated=Date.now()-6001;vm.runInContext('receive(incoming)',a.context);assert.equal(a.$('playingStatus').hidden,true);
+ a.context.localStorage.getItem=key=>key==='whitney-drum-v1-live'?JSON.stringify(a.context.incoming):'[]';vm.runInContext('receive(JSON.parse(localStorage.getItem(LIVE)))',a.context);assert.equal(a.$('playingStatus').hidden,true);
+ a.context.incoming.updated=Date.now();delete a.context.incoming.view.playing;vm.runInContext('receive(incoming)',a.context);assert.equal(a.$('playingStatus').hidden,true);
+});
+test('negative-test playback and mic loss remain independent from score state; demo never plays',async()=>{
+ const h=await playing(true),a=boot({audience:true});h.tick(3);h.hit(3);deliver(h,a);assert.equal(a.$('playingStatus').hidden,false);h.track.onended();deliver(h,a);assert.equal(a.$('playingStatus').hidden,false);h.$('restart').onclick();h.$('demo').onclick();deliver(h,a);assert.equal(a.$('playingStatus').hidden,true);
+});
+test('large audience player name wraps long Thai Latin and emoji names without truncation rules',()=>{
+ const rule=css.split('body.audience .player{')[1]?.split('}')[0];assert.ok(rule);assert.ok(rule.includes('font-size:clamp(36px,4.5vw,76px)'));for(const value of ['min-width:0','max-width:100%','white-space:normal','overflow-wrap:anywhere','line-height:1.35'])assert.ok(rule.includes(value));assert.doesNotMatch(rule,/nowrap|ellipsis|;height:/);
+ const a=boot({audience:true});for(const name of ['ก'.repeat(80),'W'.repeat(80),'🎶'.repeat(40),'ชื่อผู้เล่นยาวมาก '.repeat(5)]){a.context.incoming={scores:[],updated:Date.now(),view:{name,phase:'ready',errorMs:null,demo:false,elapsed:0,duration:0,playing:false}};vm.runInContext('receive(incoming)',a.context);assert.equal(a.$('playerDisplay').textContent,name);}
+});
+
+test('fresh and stale stored snapshots are gated at audience boot, no cached playing flash',()=>{
+ const view={name:'Last',phase:'Playing',errorMs:null,demo:false,elapsed:20,duration:30,playing:true};
+ for(const updated of [Date.now()-10000,undefined]){const a=boot({audience:true,storedLive:{view,scores:[],updated}});assert.equal(a.$('playingStatus').hidden,true);assert.equal(a.$('track').hidden,true);}
+ const a=boot({audience:true,storedLive:{view,scores:[],updated:Date.now()}});assert.equal(a.$('playingStatus').hidden,false);
+});
+
+test('shared leaderboard says 5 อันดับแรกมีลุ้น while retaining gold top-five styling',()=>{assert.ok(html.includes('ยิ่งใกล้ 0 ยิ่งแม่น · 5 อันดับแรกมีลุ้น'));assert.ok(!html.includes('5 อันดับแรกสีทอง'));assert.ok(css.includes('.top-five{color:var(--gold)'));assert.ok(app.includes("if(i<5)row.className='top-five'"));});
