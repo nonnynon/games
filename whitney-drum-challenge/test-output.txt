@@ -1,0 +1,47 @@
+✔ signed error and latency correction (0.332375ms)
+✔ absolute ranking, deterministic ties, does not mutate (0.221458ms)
+✔ more than five scores retained and ordered (0.282792ms)
+✔ display signed whole milliseconds, no fake decimals (0.037916ms)
+✔ CSV escapes formula and quotes (0.066042ms)
+✔ stored score validation (0.035875ms)
+✔ ramped attack crossing middle band triggers latched onset (2.145208ms)
+✔ soft hit above selected threshold detected; below threshold rejected (1.342917ms)
+✔ sustained tone and ringing do not duplicate; quiet rearms for next hit (5.903041ms)
+✔ debounce rejects second transient inside 120ms; fresh quiet allows later hit (3.900584ms)
+✔ meter holds brief peak across reporting blocks; output silent including no input (1.402834ms)
+✔ requires initial quiet and ignores invalid threshold updates (3.264792ms)
+✔ inline guard precedes module; file and insecure contexts disable controls (1.566125ms)
+✔ Prompt and sans fallback apply to body and native controls (0.087334ms)
+✔ moderator starts without mediaDevices event API; blocked popup gives feedback (0.576375ms)
+✔ storage denial does not cause independent startup exception (0.241334ms)
+✔ file decodes, target stays 11.454, resume precedes playback, unconfirmed score stays private (7.076167ms)
+✔ decode failure and mic denial show actionable feedback (0.3695ms)
+✔ audience role never binds game controls or requests audio/mic (0.24025ms)
+✔ first valid hit locks score; song and audience clock continue; later hits ignored (0.41875ms)
+✔ confirmation saves once and reveals without stopping; editing next name does not stop (0.384375ms)
+✔ no timeout; no-hit only at natural end; post-end hits ignored (0.605875ms)
+✔ explicit restart stops source and clears pending, permits fresh round (0.349583ms)
+✔ next player stops old source; stale ended callback cannot finish new round (0.898292ms)
+✔ natural end preserves pending and confirmed results and pending name lock (1.006625ms)
+✔ settings/reconnect/demo cannot interrupt playback after scoring closes (0.588417ms)
+✔ mic disconnect preserves music and locked result; open scoring is cancelled (0.651625ms)
+✔ audio suspension preserves pending result instead of stopping source (0.483ms)
+✔ negative test pass and fail both allow song to finish without scoring (0.605875ms)
+✔ far-early first hit at 1s scores -10454ms; target hit cannot replace it (0.269583ms)
+✔ far-late first hit at 29s accepted after earlier timer ticks (0.266167ms)
+✔ prestart rejected independently of correction; exact playback start accepted (0.743375ms)
+✔ track-end bound rejects out-of-song timestamps regardless of correction (0.5785ms)
+✔ scoring window control and runtime filters removed (0.083542ms)
+✔ cancel before first hit never records a score; stale hit ignored (0.257458ms)
+✔ mic hit feedback works outside round without score; threshold number follows slider (0.217458ms)
+✔ stage has no static target markup; setup defaults hidden before JS (0.340959ms)
+✔ moderator target cue tracks loaded song and edits, clears invalid or unloaded targets (0.320875ms)
+✔ audience never creates target cue nodes on startup or incoming snapshots (0.211334ms)
+ℹ tests 39
+ℹ suites 0
+ℹ pass 39
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 100.864
