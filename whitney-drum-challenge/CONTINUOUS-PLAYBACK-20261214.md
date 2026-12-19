@@ -1,3 +1,3 @@
 # Continuous playback — retained behavior
 
-Superseded by FULL-SONG-SCORING-20261214.md. Music continues after first hit and confirmation until natural end or moderator restart/next round. No scoring timeout. The previous package remains untouched as the historical baseline.
+Music continues after first hit and confirmation until natural end, Mod Stop, restart/cancel or next round. Stop preserves pending/confirmed results; before a hit it closes the attempt without score. Restart clears provisional results. See RELEASE-20261219.md for current installation and verification. Original Dec 14 package remains untouched.

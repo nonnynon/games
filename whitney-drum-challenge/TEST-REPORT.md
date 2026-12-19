@@ -1,18 +1,11 @@
-# Verification — 2026-12-14 combined revision
+# Verification — 2026-12-19
 
-Command: node --check app.mjs && node --check onset-worklet.js && node --test *.test.mjs
-Result: 37 tests passed, 0 failed (23 previous cases updated for new rules + 8 scoring/feedback/stage + 6 actual worklet tests).
+Original baseline: 39/39 passed before modification. Final: 53/53 passed, 0 failed/skipped. Command: `node --check app.mjs && node --check onset-worklet.js && node --test *.test.mjs`. Raw output: test-output.txt.
 
-- Far early 1s vs 11.454s = -10454ms, far late 29s = +17546ms.
-- Prestart rejection / exact start acceptance, end boundary and invalid timestamps, correction +/-2000 preserved without changing bounds.
-- No timer-based scoring timeout; miss only on natural end. First hit locked; repeats/confirm repeat ignored.
-- Continuous source after hit/confirmation, clock and private audience result, storage retained, restart/next player/stale callback, natural end, mic disconnect and suspension regressions.
-- Actual onset-worklet.js executed in Node VM with sample data: rising ramp through middle band, selected soft threshold, below-threshold rejection, sustained/ringing suppression, quiet rearm, debounce, peak hold, silent output incl missing input, initial quiet and invalid thresholds.
-- Out-of-round hit feedback without score; visible threshold update.
-- Browser available but navigation blocked by policy on http://127.0.0.1:18081/games/whitney-drum-challenge/. No alternate route attempted; temporary preview stopped.
+All 39 original cases retained; changed expectations only for shared provisional results and seconds formatting. Added 14 cases covering identical Mod/Audience results and cancellation; legacy ms storage and CSV headers; failed persistence; deferred read/decode across mic connection/restart; rapid reselection with stale success/failure; latest-loading lock; same-file retry and picker cancellation; empty selection; headings/order/role controls; Stop before/after hit/confirmation, elapsed freeze, stale callbacks, and fresh starts.
 
-App tests mock DOM, AudioContext, source, detector messages, timer, storage and BroadcastChannel. Worklet tests use actual detector code on synthetic samples, not physical audio. Real browser rendering, hardware microphone, acoustic music rejection, codec, latency calibration and HDMI unverified. No discrimination guarantee.
+Application tests execute actual app source in Node VM with stub DOM/Web Audio/timers/storage/BroadcastChannel. Six onset tests execute actual worklet with deterministic synthetic sample data. These are not browser or physical audio tests.
 
-Runtime files changed: app.mjs, index.html, onset-worklet.js, style.css. core.mjs/serve.mjs unchanged. Source package preserved. No installation/deployment/push.
+Real browser smoke ATTEMPTED: browser available; navigation to http://127.0.0.1:18089/games/whitney-drum-challenge/ blocked by policy. No bypass attempted. Temporary server stopped. Browser rendering, real codec decode, permissions, native file-picker behavior, cross-window delivery timing, microphone/speakers, acoustic rejection, latency calibration and HDMI remain unverified.
 
-Stage privacy: removed yellow target marker and target timestamp from both moderator and audience stages, including obsolete render writes and marker CSS. Target stays editable in moderator-only setup. File info no longer repeats target time. Elapsed/progress and signed result reveal remain. Regression test passed; this hides visual clues, not developer-tool access to client-side scoring data.
+No installation, commit, push or deployment. See RELEASE-20261219.md for exact files and install steps.
