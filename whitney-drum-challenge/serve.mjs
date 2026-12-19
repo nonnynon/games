@@ -13,6 +13,7 @@ export function createServer(){return http.createServer(async(req,res)=>{try{
   if(name.split('/').some(part=>part.startsWith('.')))throw Error();
   let file=path.resolve(root,name);
   if(file!==path.resolve(root)&&!file.startsWith(root))throw Error();
+  if(url.pathname==='/games/'){try{await stat(path.join(root,'index.html'));}catch{res.writeHead(302,{Location:'/games/whitney-drum-challenge/'});return res.end();}}
   if((await stat(file)).isDirectory()){
     if(!url.pathname.endsWith('/')){res.writeHead(301,{Location:url.pathname+'/'+url.search});return res.end();}
     file=path.join(file,'index.html');
@@ -22,5 +23,5 @@ export function createServer(){return http.createServer(async(req,res)=>{try{
 }catch{res.writeHead(404);res.end('Not found');}});}
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const port=Number(process.env.PORT||8080);
-  createServer().listen(port,'127.0.0.1',()=>console.log('Open http://localhost:'+port+'/games/ — Ctrl+C to stop'));
+  createServer().listen(port,'127.0.0.1',()=>console.log('Open http://localhost:'+port+'/games/whitney-drum-challenge/ — Ctrl+C to stop'));
 }
