@@ -4317,7 +4317,7 @@ function markApprenticeSuccession() {
   if (n.apprenticeStart !== currentGameSessionId + ':' + gameState.dayCount) return;
   delete n.apprenticeStart;
   const seers = gameState.players.filter(
-    (p) => gameState.rolePlayerMap[p] === 'seer' || n.apprenticeAwakened?.[p]
+    (p) => ['seer', 'aura_seer'].includes(gameState.rolePlayerMap[p]) || n.apprenticeAwakened?.[p]
   );
   if (
     !seers.some(
@@ -5059,17 +5059,7 @@ function normalizeChecklistPanels() {
       title.className = tokens.title;
       const names =
         role === 'wolf'
-          ? gameState.players.filter(
-              (p) =>
-                [
-                  'werewolf',
-                  'wolf_cub',
-                  'direwolf',
-                  'prairie_wolf',
-                  'kamikaze_wolf',
-                  'alpha_wolf'
-                ].includes(gameState.rolePlayerMap[p]) || gameState.cursedTurned.includes(p)
-            )
+          ? gameState.players.filter(addedWolfIdentity)
           : role === 'transform'
             ? gameState.players.filter((p) =>
                 ['apprentice_seer', 'cursed', 'doppelganger', 'drunk'].includes(
@@ -11702,8 +11692,7 @@ function renderGameplay() {
       {
         id: 'wolf',
         name: 'Werewolf เลือกเหยื่อสังหาร',
-        show: /* prettier-ignore */
-assignedNightRole('werewolf') || assignedNightRole('wolf_cub') || assignedNightRole('direwolf') || (assignedNightRole('prairie_wolf') || assignedNightRole('kamikaze_wolf') || assignedNightRole('alpha_wolf')) || gameState.cursedTurned.some(p => gameState.rolePlayerMap[p] === 'cursed')
+        show: gameState.players.some(addedWolfIdentity)
       },
       {
         id: 'sorcerer',
@@ -11939,7 +11928,7 @@ assignedNightRole('werewolf') || assignedNightRole('wolf_cub') || assignedNightR
                                 <span>📊</span> สรุปผลการโจมตีเมื่อคืน (Auto Monitor)
                             </span>
                             <div class="text-[11px] text-amber-300 mt-1 leading-relaxed">
-                                ${gameState.lastNightResultText}
+                                ${modOvernightSummary()}
                             </div>
                         </div>
 
@@ -12276,6 +12265,7 @@ function bindManualNarration(cb, key) {
   };
 }
 function narrationOwners(prefix) {
+  if (prefix === 'wolf') return gameState.players.filter(addedWolfIdentity);
   if (prefix === 'seer') return seerPanelActors();
   const roles = LEGACY_NARRATION_ROLES[prefix] || [];
   const owners = gameState.players.filter(
@@ -19478,14 +19468,7 @@ function renderNov14Panels() {
 (function installNov14() {
   const execute = summaryPerformExecution;
   summaryPerformExecution = function (victim, fn) {
-    const wolf = [
-        'werewolf',
-        'wolf_cub',
-        'direwolf',
-        'prairie_wolf',
-        'kamikaze_wolf',
-        'alpha_wolf'
-      ].includes(effectiveIdentityRole(victim)),
+    const wolf = actualWolf(victim),
       alive = gameState.playerStatus[victim]?.alive,
       day = gameState.dayCount;
     const result = execute(victim, fn);
@@ -22224,7 +22207,10 @@ function addedReplyDialog(player, projection, proxy = false) {
   );
   target.classList.add('w-full');
   target.setAttribute('aria-label', 'เป้าหมายของพร');
+  target.hidden = true;
   content.append(target);
+  let draft = null,
+    sending = false;
   const wishes = summaryNode('div', undefined, 'flex flex-col gap-3');
   wishes.dataset.genieWishes = '1';
   content.append(wishes);
@@ -22237,53 +22223,90 @@ function addedReplyDialog(player, projection, proxy = false) {
     decline: 'ปฏิเสธ',
     aura: 'เลือก Aura'
   };
+  const descriptions = {
+    safety: 'ปกป้องคุณจากการโจมตีคืนนี้',
+    truth: 'เลือกผู้เล่นเพื่อทราบว่าได้ลงมือโจมตีคืนนี้หรือไม่ เมื่อจบคืน',
+    secrecy: 'ปิดบังข้อมูลการตรวจคุณคืนนี้',
+    freedom: 'ให้อิสรภาพ Genie ตามกติกา',
+    interference: 'เลือกผู้เล่นเพื่อระงับพลังคืนนี้ ไม่ระงับการกัดฝูง',
+    decline: 'ไม่รับพร ไม่ใช้สิทธิ์การให้พร',
+    aura: 'เลือกผู้เล่นเพื่อทราบบทบาททันที'
+  };
+  const confirmWish = addedButton('เลือกพรนี้', () => {
+    const choice = draft;
+    if (!choice || sending || (['truth', 'interference', 'aura'].includes(choice) && !target.value))
+      return;
+    if (gameState !== state || currentGameSessionId !== session || gameState.dayCount !== day)
+      return;
+    if (proxy) {
+      if (
+        !(q.edit
+          ? genieEditReply(player, q.id, choice, target.value)
+          : addedGenieReply(player, q.id, choice, target.value))
+      )
+        return;
+      addedPublish();
+      const next = addedGenieProjection(player);
+      if (next.requests.length) {
+        addedReplyDialog(player, next, true);
+        return;
+      }
+      // Keep the moderator's secrets covered until the device has been returned.
+      d.replaceChildren(summaryNode('h2', 'บันทึกแล้ว — กรุณาคืนอุปกรณ์ให้ Mod'));
+      for (const result of next.results.filter((r) => r.id === q.id))
+        d.append(summaryNode('p', result.target + ' — ' + String(result.result)));
+      d.append(
+        addedButton('กลับหน้าผู้ดำเนินเกม', () => {
+          if (confirm('อุปกรณ์กลับถึงผู้ดำเนินเกมแล้วหรือไม่?')) {
+            d.remove();
+            addedRenderPanels();
+          }
+        })
+      );
+    } else {
+      if (!playerModConn?.open) return;
+      sending = true;
+      playerModConn.send(
+        transferStamp({
+          type: 'ADDED_REPLY',
+          room: activeRoomCode,
+          session: currentGameSessionId,
+          requestId: q.id,
+          choice,
+          target: target.value
+        })
+      );
+      for (const b of d.querySelectorAll('button')) b.disabled = true;
+    }
+  });
+  confirmWish.className =
+    'bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-3 rounded-lg w-full';
+  confirmWish.disabled = true;
   for (const choice of q.choices) {
     const wish = addedButton(labels[choice], () => {
-      if (gameState !== state || currentGameSessionId !== session || gameState.dayCount !== day)
-        return;
-      if (proxy) {
-        if (
-          !(q.edit
-            ? genieEditReply(player, q.id, choice, target.value)
-            : addedGenieReply(player, q.id, choice, target.value))
-        )
-          return;
-        addedPublish();
-        const next = addedGenieProjection(player);
-        if (next.requests.length) {
-          addedReplyDialog(player, next, true);
-          return;
-        }
-        // Keep the moderator's secrets covered until the device has been returned.
-        d.replaceChildren(summaryNode('h2', 'บันทึกแล้ว — กรุณาคืนอุปกรณ์ให้ Mod'));
-        for (const result of next.results.filter((r) => r.id === q.id))
-          d.append(summaryNode('p', result.target + ' — ' + String(result.result)));
-        d.append(
-          addedButton('กลับหน้าผู้ดำเนินเกม', () => {
-            if (confirm('อุปกรณ์กลับถึงผู้ดำเนินเกมแล้วหรือไม่?')) {
-              d.remove();
-              addedRenderPanels();
-            }
-          })
-        );
-      } else {
-        if (!playerModConn?.open) return;
-        playerModConn.send(
-          transferStamp({
-            type: 'ADDED_REPLY',
-            room: activeRoomCode,
-            session: currentGameSessionId,
-            requestId: q.id,
-            choice,
-            target: target.value
-          })
-        );
-        for (const b of d.querySelectorAll('button')) b.disabled = true;
+      if (sending) return;
+      draft = choice;
+      target.hidden = !['truth', 'interference', 'aura'].includes(choice);
+      if (target.hidden) target.value = '';
+      for (const b of wishes.children) {
+        const selected = b.dataset.wish === choice;
+        b.className =
+          'ballot-option w-full text-left whitespace-normal border-2 rounded-lg p-3 ' +
+          (selected ? 'border-amber-400 bg-amber-950/30' : 'border-slate-700');
+        b.setAttribute('aria-pressed', String(selected));
       }
+      confirmWish.disabled = !target.hidden && !target.value;
     });
-    wish.classList.add('w-full', 'text-left', 'whitespace-normal');
+    wish.dataset.wish = choice;
+    wish.className =
+      'ballot-option w-full text-left whitespace-normal border-2 border-slate-700 rounded-lg p-3';
+    wish.append(summaryNode('small', descriptions[choice], 'block text-xs text-slate-400'));
     wishes.append(wish);
   }
+  target.onchange = () => {
+    confirmWish.disabled = !draft || (!target.hidden && !target.value);
+  };
+  content.append(confirmWish);
   if (proxy) {
     const dismiss = addedButton('ปิดหน้าต่าง', () => d.remove());
     dismiss.dataset.genieDismiss = '1';
@@ -22310,7 +22333,7 @@ function addedReplyDialog(player, projection, proxy = false) {
             JSON.stringify(e.value ?? e.result)
         )
       );
-    document.getElementById('card-front-content')?.append(box);
+    document.getElementById('card-role-desc')?.after(box);
     if (info.added.genie?.requests?.length) addedReplyDialog(info.playerName, info.added.genie);
     else if (!isMod) document.getElementById('added-private-reply')?.remove();
     return result;
@@ -22890,7 +22913,7 @@ function addedAssassinWakeRequests() {
             const result = request[kind];
             const row = summaryNode(
               'p',
-              'Genie ' +
+              'Genie: ' +
                 (kind === 'truth' ? 'ความจริง' : 'Aura') +
                 ' — ผู้รับ ' +
                 request.recipient +
@@ -22906,10 +22929,11 @@ function addedAssassinWakeRequests() {
       box.append(
         summaryNode(
           'p',
-          'Pet Wolf ' +
+          'Pet Wolf: ' +
             p +
-            ' → ' +
+            ' เลือก ' +
             owner +
+            ' เป็นเจ้านาย' +
             ' (' +
             (addedOriginalAlive(owner) ? 'มีชีวิต' : 'เสียชีวิต') +
             ')'
@@ -22919,33 +22943,45 @@ function addedAssassinWakeRequests() {
       box.append(
         summaryNode(
           'p',
-          'Dracula ' +
+          'Count Dracula: ' +
             p +
-            ': ' +
+            ' — ' +
             brides
               .map((b) => b + ' (' + (addedOriginalAlive(b) ? 'มีชีวิต' : 'เสียชีวิต') + ')')
               .join(', ')
         )
       );
-      if (s.countdowns[p]) box.append(summaryNode('p', 'รอรุ่งเช้า ' + s.countdowns[p].winDawn));
+      if (s.countdowns[p])
+        box.append(summaryNode('p', 'Count Dracula: ' + p + ' รอรุ่งเช้า ' + s.countdowns[p].winDawn));
     }
     for (const [p, link] of Object.entries(thaiState().links))
       box.append(
         summaryNode(
           'p',
-          p + ' → ' + link + ' (' + (addedOriginalAlive(link) ? 'มีชีวิต' : 'เสียชีวิต') + ')'
+          summaryRoleInfo(addedRole(p)).name +
+            ': ' +
+            p +
+            ' → ' +
+            link +
+            ' (' +
+            (addedOriginalAlive(link) ? 'มีชีวิต' : 'เสียชีวิต') +
+            ')'
         )
       );
     for (const [p, v] of Object.entries(s.inversions))
       box.append(
-        summaryNode('p', 'ภาพลวงค้าง: ' + p + ' — แหล่ง ' + v.source, 'text-xs text-amber-200')
+        summaryNode(
+          'p',
+          'Apprentice Illusionist: ' + v.source + ' — ภาพลวงค้างกับ ' + p,
+          'text-xs text-amber-200'
+        )
       );
     for (const [p, v] of Object.entries(s.illusions))
       if (v.night === gameState.dayCount)
         box.append(
           summaryNode(
             'p',
-            'Illusion Artist ' + p + ' → ' + v.target + ' (คืนนี้)',
+            'Illusion Artist: ' + p + ' → ' + v.target + ' (คืนนี้)',
             'text-xs text-amber-200'
           )
         );
@@ -23277,6 +23313,23 @@ function addedScanDeaths() {
     addedDeathScanning = false;
   }
 }
+function modOvernightSummary() {
+  if (!isMod) return '';
+  const s = addedState(),
+    deaths = Object.entries(s.deaths)
+      .filter(
+        ([p, e]) => e.night === gameState.dayCount && e.atNight && !gameState.playerStatus[p]?.alive
+      )
+      .map(([p]) => safeGuideMarkup(p));
+  const pending = !!s.dawnPending || addedDawnUnsettled();
+  return (
+    (deaths.length
+      ? 'ผู้เสียชีวิตเมื่อคืน: ' + deaths.join(', ')
+      : pending
+        ? 'ยังไม่ยืนยันผู้เสียชีวิต'
+        : 'ไม่มีผู้เสียชีวิตเมื่อคืน') + (pending ? ' — ผลยังไม่ครบ: รอเลือกพลังเมื่อตาย / ประมวลผลต่อเนื่อง' : '')
+  );
+}
 function addedDawnUnsettled() {
   return (
     addedPending() ||
@@ -23313,6 +23366,7 @@ function addedFinishDawn() {
     thaiKrasueDawn();
     addedDraculaRefresh();
     s.dawnPending = 0;
+    normalState().nightResolution = false;
     const ending = evaluateVictory(victorySnapshot());
     if (!ending) {
       addedThaiDawn();
@@ -24690,6 +24744,7 @@ function addedFirstNightSetup(role, kind) {
   );
 }
 function addedCanonicalPriority(role, actor, setup) {
+  if (role === 'transform') return -1000;
   const base =
     ADDED_ORDER_BASE[role] ??
     NIGHT_ROLE_META[role]?.[gameState.dayCount === 1 ? 'first' : 'later'] ??
@@ -24740,7 +24795,8 @@ function addedSortNightPanels() {
   }
   for (const box of host.children) {
     const role = box.dataset.panelRole;
-    if (role) box.dataset.priority = String(addedCanonicalPriority(role, box.dataset.actor));
+    if (box.dataset.transformNotice) box.dataset.priority = '-1000';
+    else if (role) box.dataset.priority = String(addedCanonicalPriority(role, box.dataset.actor));
     else if (box.dataset.addedPanel && box.dataset.priority === '0') box.dataset.priority = '100';
     else if (box.dataset.addedPanel && box.dataset.priority === '1') box.dataset.priority = '199';
   }
@@ -29007,6 +29063,369 @@ function thaiAbilityCard(info) {
   };
   if (THAI_EXPANSION_DISPLAY_IDS.includes(myAssignedRole?.roleId))
     myAssignedRole = thaiAbilityCard(myAssignedRole);
+})();
+
+// Mod narration only: read committed results, never execute an inspection or roll.
+const MOD_INSPECTION_ROLES = [
+  'seer',
+  'apprentice_seer',
+  'aura_seer',
+  'sorceress',
+  'prairie_wolf',
+  'mentalist',
+  'pi',
+  'soothsayer',
+  'mountain_wolf'
+];
+const MOD_TRACKING_KINDS = [
+  'hanuman',
+  'krahang',
+  'mekhala',
+  'jatayu',
+  'suvannamaccha',
+  'insomniac'
+];
+function modTrackingAllowed() {
+  return isMod && isGameStarted && transferCanMutate();
+}
+function modTrackingRows() {
+  if (!modTrackingAllowed()) return [];
+  const night = gameState.dayCount,
+    a = addedState(),
+    frame = a.intentUI,
+    editing = gameState.gamePhase === 'night',
+    pending = editing || !!a.dawnPending;
+  const commands = Object.values(frame?.night === night ? frame.intents || {} : {}),
+    actions = Object.values(a.thai?.actions || {}),
+    rows = [];
+  const add = (actor, role, kind, targets, result, recipient = actor, immediate = false) => {
+    const pendingRow = immediate ? !result : pending;
+    const value = result?.value,
+      available = !pendingRow && !!result;
+    let text = immediate ? 'รอเลือกและยืนยันผลตรวจ' : 'รอจบคืนและประมวลผล';
+    if (!pendingRow) {
+      text = 'ไม่มีผลแจ้ง';
+      if (available) {
+        if (['hanuman', 'krahang'].includes(kind))
+          text = value.length ? 'ไปหา ' + value.join(', ') : 'ไม่ได้ไปหาใคร';
+        else if (kind === 'insomniac') text = value ? 'มีผู้มาเยือน' : 'ไม่มีผู้มาเยือน';
+        else if (kind === 'mekhala')
+          text = Array.isArray(value) ? 'เบาะแสสองชื่อ: ' + value.join(', ') : String(value);
+        else if (kind === 'suvannamaccha')
+          text =
+            typeof value === 'string'
+              ? value
+              : value
+                  .map(
+                    (v) =>
+                      (v.targets.join(', ') || 'ไม่ระบุเป้า') +
+                      ' — ' +
+                      (typeof v.value === 'boolean'
+                        ? v.value
+                          ? 'ใช่'
+                          : 'ไม่ใช่'
+                        : Array.isArray(v.value)
+                          ? v.value.join(', ') || 'ไม่ได้ไปหาใคร'
+                          : String(v.value))
+                  )
+                  .join(' / ');
+        else
+          text =
+            value === null
+              ? 'ไม่ได้รับผลตรวจ'
+              : typeof value === 'boolean'
+                ? ['seer', 'apprentice_seer', 'pi'].includes(role) || kind === 'seer'
+                  ? value
+                    ? 'พบหมาป่า'
+                    : 'ไม่พบหมาป่า'
+                  : ['mentalist', 'soothsayer'].includes(role) || kind === 'mentalist'
+                    ? value
+                      ? 'ฝ่ายเดียวกัน'
+                      : 'ต่างฝ่าย'
+                    : ['sorceress', 'prairie_wolf', 'mountain_wolf'].includes(role) ||
+                        kind === 'sorceress'
+                      ? value
+                        ? 'พบ Seer'
+                        : 'ไม่พบ Seer'
+                      : value
+                        ? 'ใช่'
+                        : 'ไม่ใช่'
+                : Array.isArray(value)
+                  ? value.join(', ')
+                  : String(value);
+      }
+    }
+    const row = {
+      night,
+      actor,
+      role,
+      kind,
+      targets,
+      recipient,
+      text,
+      pending: pendingRow,
+      available
+    };
+    row.id = JSON.stringify([
+      night,
+      actor,
+      role,
+      kind,
+      targets,
+      recipient,
+      available ? value : null
+    ]);
+    rows.push(row);
+  };
+  for (const actor of gameState.players) {
+    const role = addedRole(actor),
+      command = commands.find((c) => c.actor === actor && c.kind !== 'skip'),
+      action = actions.find((c) => c.actor === actor && c.night === night && !c.skipped),
+      results = (a.results[actor] || []).filter((r) => r.night === night);
+    if (['hanuman', 'krahang', 'mekhala', 'suvannamaccha', 'jatayu'].includes(role)) {
+      const chosen = editing ? command : action || command,
+        targets = chosen?.targets || [],
+        recipient = role === 'jatayu' ? action?.message?.recipient : actor;
+      const result = (a.results[recipient] || []).find(
+        (r) =>
+          r.night === night &&
+          r.kind === role &&
+          JSON.stringify(r.targets) === JSON.stringify(targets) &&
+          (role !== 'jatayu' ||
+            (action?.message &&
+              typeof r.value === 'string' &&
+              r.value.startsWith('ผู้เล่น ' + action.message.killer + ' ')))
+      );
+      if (chosen || result || (editing && addedLiving(actor)))
+        add(actor, role, role, targets, result, recipient || actor);
+    } else if (role === 'insomniac') {
+      // Existing summary journal freezes the displayed boolean at the night commit.
+      const event = (gameState.summaryJournal?.events || []).find(
+        (e) => e.day === night && e.actor === actor && e.verb === 'ฟังเสียง'
+      );
+      if (event || (editing && actorAvailable(actor)))
+        add(
+          actor,
+          role,
+          role,
+          event ? event.targets.map((t) => t.name) : [actor, ...fixedNeighbors(actor)],
+          event ? { value: event.result === 'ได้ยินผู้มาเยือน' } : null
+        );
+    } else if (MOD_INSPECTION_ROLES.includes(role)) {
+      const native = [
+        'seer',
+        'apprentice_seer',
+        'aura_seer',
+        'sorceress',
+        'prairie_wolf',
+        'mentalist',
+        'pi'
+      ].includes(role);
+      if (native) {
+        const slots =
+          role === 'prairie_wolf' ? Array.from({ length: prairieCount(actor) }, (_, i) => i) : [0];
+        for (const i of slots) {
+          const lookup = role === 'apprentice_seer' ? 'seer' : role;
+          let entry = editing ? nightNativeProjection(lookup, actor, i) : null;
+          if (!editing) {
+            const slot =
+              role === 'prairie_wolf'
+                ? 'prairie:' + i
+                : role === 'aura_seer'
+                  ? 'aura'
+                  : role === 'mentalist'
+                    ? 'mentalist'
+                    : role === 'pi'
+                      ? 'pi'
+                      : 'inspect';
+            entry =
+              frame?.night === night
+                ? frame.outcomes?.[nightNativeKey(actor, slot)]?.value?.entry
+                : null;
+          }
+          if (!editing && !entry) {
+            if (role === 'aura_seer') entry = normalState().auraChecks?.[actor + ':' + night];
+            else if (role === 'pi') {
+              entry = normalState().piResults?.[actor];
+              if (entry?.night !== night) entry = null;
+            } else if (role === 'prairie_wolf')
+              entry = prairieState().uses[actor + ':' + night + ':' + i];
+            else if (role === 'mentalist') entry = expansionState().checks[actor + ':' + night];
+            else entry = results.findLast((r) => r.inspection);
+          }
+          const targets = entry?.targets || [entry?.target].filter(Boolean),
+            value = role === 'aura_seer' ? entry?.result : entry?.value;
+          if (entry) add(actor, role, role + ':' + i, targets, { value }, actor, true);
+          else if (editing && addedLiving(actor))
+            add(actor, role, role + ':' + i, [], null, actor, true);
+        }
+      } else
+        for (const result of nightIntentResults(actor).filter(
+          (r) => r.night === night && r.inspection
+        ))
+          add(actor, role, result.kind, result.targets, result, actor, true);
+    } else if (role === 'magician') {
+      for (const r of nightIntentResults(actor).filter(
+        (r) => r.night === night && r.inspection && r.kind !== 'insomniac'
+      ))
+        add(actor, role, r.kind, r.targets, r, actor, true);
+      const result = results.find((r) => r.kind === 'insomniac');
+      if (
+        result ||
+        (addedMagicianPower(actor) === 'insomniac' && (command || (editing && addedLiving(actor))))
+      )
+        add(actor, role, 'insomniac', [], result);
+    }
+  }
+  return rows;
+}
+function acknowledgeModTracking(id) {
+  if (!modTrackingAllowed()) return false;
+  const row = modTrackingRows().find((r) => r.id === id && r.available && !r.pending);
+  if (!row) return false;
+  const a = addedState();
+  (a.modTrackingAcknowledged || (a.modTrackingAcknowledged = {}))[id] = true;
+  // Amend only receipts in the existing boundary snapshot, not unrelated mid-day changes.
+  modTrackingSaveAcknowledgment(id);
+  renderModTrackingResults();
+  return true;
+}
+function modTrackingSaveAcknowledgment(id) {
+  if (gameState.offlineGame) return;
+  const session = currentGameSessionId,
+    night = gameState.dayCount,
+    serial = modCheckpointSerial;
+  modCheckpointSaving = modCheckpointSaving.then(async () => {
+    try {
+      if (
+        !modTrackingAllowed() ||
+        currentGameSessionId !== session ||
+        gameState.dayCount !== night ||
+        modCheckpointSerial !== serial
+      )
+        return false;
+      const raw = localStorage.getItem(MOD_CHECKPOINT_KEY);
+      if (!raw) return false;
+      const envelope = JSON.parse(raw),
+        snapshot = envelope.snapshot;
+      if (snapshot?.session !== session || snapshot.game.dayCount !== night) return false;
+      modCheckpointOwner(snapshot);
+      if ((await modCheckpointDigest(snapshot)) !== envelope.digest) return false;
+      const a = snapshot.game.added;
+      (a.modTrackingAcknowledged || (a.modTrackingAcknowledged = {}))[id] = true;
+      const digest = await modCheckpointDigest(snapshot);
+      if (
+        !modTrackingAllowed() ||
+        currentGameSessionId !== session ||
+        modCheckpointSerial !== serial ||
+        localStorage.getItem(MOD_CHECKPOINT_KEY) !== raw
+      )
+        return false;
+      modCheckpointOwner(snapshot);
+      modCheckpointStorage(MOD_CHECKPOINT_KEY, { v: 1, snapshot, digest });
+      return true;
+    } catch (error) {
+      modCheckpointStatus = 'บันทึกการแจ้งผลไม่ได้ — จุดบันทึกเดิมยังคงอยู่';
+      return false;
+    }
+  });
+}
+function renderModTrackingResults() {
+  document.getElementById('mod-tracking-results')?.remove();
+  if (!modTrackingAllowed()) return;
+  const host = document.getElementById('actions-container');
+  if (!host) return;
+  const rows = modTrackingRows();
+  if (!rows.length) return;
+  const box = summaryNode(
+    'section',
+    undefined,
+    'bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-3 shadow-lg'
+  );
+  box.id = 'mod-tracking-results';
+  box.append(
+    summaryNode(
+      'h4',
+      '🔎 ผลตรวจคืนนี้ — เฉพาะ Mod',
+      'text-sm font-semibold text-amber-400 border-b border-slate-700 pb-2'
+    )
+  );
+  box.append(
+    summaryNode(
+      'p',
+      'คืน ' + gameState.dayCount + ' · แจ้งด้วยตนเอง ไม่ส่งผลไปยังการ์ดผู้เล่น',
+      'text-xs text-slate-400'
+    )
+  );
+  for (const row of rows) {
+    const item = summaryNode(
+      'div',
+      undefined,
+      'text-xs p-2.5 rounded-lg border border-slate-700 bg-slate-950/80 text-slate-300 space-y-1 break-words'
+    );
+    item.dataset.modTrackingRow = row.actor;
+    item.append(
+      summaryNode(
+        'p',
+        summaryRoleInfo(row.role).name +
+          ': ' +
+          row.actor +
+          ' → ' +
+          (row.targets.join(', ') ||
+            (row.kind === 'insomniac' ? 'ตนเองและเพื่อนบ้าน' : 'ยังไม่เลือกเป้าหมาย')) +
+          ' — ' +
+          row.text
+      )
+    );
+    if (row.available) {
+      item.append(summaryNode('p', 'แจ้งผลให้ ' + row.recipient, 'text-xs text-amber-300'));
+      const ack = !!addedState().modTrackingAcknowledged?.[row.id],
+        state = gameState,
+        session = currentGameSessionId;
+      item.append(
+        addedButton(
+          ack ? '✓ แจ้งแล้ว' : 'แจ้งแล้ว',
+          () => {
+            if (gameState === state && session === currentGameSessionId)
+              acknowledgeModTracking(row.id);
+          },
+          ack
+        )
+      );
+    }
+    box.append(item);
+  }
+  host.after(box);
+}
+(function installModTrackingResults() {
+  // These results used to flow into player cards automatically. Keep committed engine data
+  // intact (including copy semantics), but exclude narration results from every card payload.
+  const projection = addedPrivate;
+  addedPrivate = function (p) {
+    const value = projection(p);
+    value.results = value.results.filter(
+      (r) =>
+        !(MOD_INSPECTION_ROLES.includes(addedRole(p)) && r.inspection) &&
+        !(addedRole(p) === 'magician' && r.inspection) &&
+        !MOD_TRACKING_KINDS.includes(r.kind)
+    );
+    return value;
+  };
+  for (const name of [
+    'addedRenderPanels',
+    'renderGameplay',
+    'renderPlayerStatusList',
+    'nightIntentRefresh',
+    'addedFinishDawn',
+    'showScreen'
+  ]) {
+    const previous = window[name];
+    window[name] = function (...args) {
+      const result = previous.apply(this, args);
+      if (!nightIntentEvaluating) renderModTrackingResults();
+      return result;
+    };
+  }
 })();
 
 installNightIntentUI();
