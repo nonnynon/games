@@ -1393,6 +1393,23 @@ body {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+#game-summary .summary-player .summary-role,[data-magician-power] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  line-height: inherit;
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  padding: .25rem .5rem;
+  border-radius: .5rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 
 /* Template: original Mod status panel amber role chip and emerald/rose/purple boxes. */
 #game-summary .summary-player {
@@ -1462,6 +1479,9 @@ body {
 [data-panel-role="cutthroat"] > div > .community-button {
   font-weight: 700;
 }
+[data-panel-role="magician"]:has(>[data-borrowed-role="mentalist"]) > div > .community-button:first-of-type {
+  font-weight: 700;
+}
 [data-panel-role="soothsayer"] > div > .community-button:first-of-type {
   font-weight: 700;
 }
@@ -1470,6 +1490,9 @@ body {
 }
 #wolf-target-buttons > .community-button + .community-button,
 [data-panel-role="mentalist"] > div > .community-button + .community-button {
+  font-weight: 400;
+}
+[data-panel-role="magician"]:has(>[data-borrowed-role="mentalist"]) > div > .community-button + .community-button {
   font-weight: 400;
 }
 [data-panel-role="soothsayer"] > div > .community-button + .community-button {
@@ -2698,8 +2721,90 @@ select.master-target-select,#actions-checklist [data-panel-role="prairie_wolf"] 
   width: 100%;
 }
 
+/* RTF correction: scope private dialogs and Mod navigation; preserve player-card rules. */
+#added-private-reply [data-wish] {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: .4rem;
+  text-align: left;
+  min-height: 64px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#added-private-reply [data-wish] strong,#added-private-reply [data-wish] small {
+  display: block;
+  width: 100%;
+  flex: none;
+}
+#added-puppet-answer>button {
+  display: block;
+  width: 100%;
+  max-width: 32rem;
+  min-height: 44px;
+  margin: 12px auto;
+  padding: 12px 16px;
+  border-radius: 10px;
+}
+#added-puppet-answer>h2,#added-puppet-answer>textarea {
+  display: block;
+  width: 100%;
+  max-width: 32rem;
+  margin: 16px auto;
+}
+#added-puppet-answer>button:first-of-type {
+  background: #4f46e5;
+  color: #fff;
+}
+[data-genie-controls] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+[data-genie-controls]>button {
+  margin: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+}
+#mod-navigation {
+  position: fixed;
+  left: max(12px,env(safe-area-inset-left));
+  bottom: calc(4.5rem + env(safe-area-inset-bottom,0px));
+  z-index: 25;
+  display: flex;
+  gap: 8px;
+  max-width: calc(100vw - 24px);
+}
+#mod-navigation button {
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #0f172a;
+  color: #e2e8f0;
+  border: 1px solid #475569;
+  box-shadow: 0 4px 12px #0006;
+  font-size: 12px;
+  white-space: normal;
+}
+#mod-navigation button:focus-visible {
+  outline: 2px solid #7dd3fc;
+  outline-offset: 3px;
+}
+#gameplay-screen {
+  padding-bottom: calc(8rem + env(safe-area-inset-bottom,0px));
+}
+
 /* Compact role actions; only confirmations carry the role color. */
 #wolf-target-buttons>button,[data-panel-role="mentalist"]>div>button,[data-panel-role="cutthroat"]>div>button,#cutthroat-choice button {
+  min-height: 32px;
+  padding: 6px 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  border-radius: 8px;
+}
+[data-panel-role="magician"]:has(>[data-borrowed-role="mentalist"])>div>button {
   min-height: 32px;
   padding: 6px 12px;
   font-size: 12px;
@@ -2735,6 +2840,11 @@ select.master-target-select,#actions-checklist [data-panel-role="prairie_wolf"] 
   color: #fff;
   border-color: #6366f1;
 }
+[data-panel-role="magician"]:has(>[data-borrowed-role="mentalist"])>div>button:first-of-type {
+  background: #4338ca;
+  color: #fff;
+  border-color: #6366f1;
+}
 [data-panel-role="soothsayer"]>div>button:first-of-type {
   background: #4338ca;
   color: #fff;
@@ -2750,12 +2860,22 @@ select.master-target-select,#actions-checklist [data-panel-role="prairie_wolf"] 
   color: #e2e8f0;
   border-color: #475569;
 }
+[data-panel-role="magician"]:has(>[data-borrowed-role="mentalist"])>div>button:last-of-type {
+  background: #1e293b;
+  color: #e2e8f0;
+  border-color: #475569;
+}
 [data-panel-role="soothsayer"]>div>button:last-of-type {
   background: #1e293b;
   color: #e2e8f0;
   border-color: #475569;
 }
 [data-panel-role="mentalist"]>div {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: .75rem;
+}
+[data-panel-role="magician"]:has(>[data-borrowed-role="mentalist"])>div {
   display: grid;
   grid-template-columns: repeat(2,minmax(0,1fr));
   gap: .75rem;
@@ -2769,11 +2889,21 @@ select.master-target-select,#actions-checklist [data-panel-role="prairie_wolf"] 
   grid-column: 1/-1;
   margin: 0;
 }
+[data-panel-role="magician"]:has(>[data-borrowed-role="mentalist"])>div>.mentalist-targets,[data-panel-role="magician"]:has(>[data-borrowed-role="mentalist"])>div>p,[data-panel-role="magician"]:has(>[data-borrowed-role="mentalist"]) [data-auto-inspection] {
+  grid-column: 1/-1;
+  margin: 0;
+}
 [data-panel-role="soothsayer"]>div>.mentalist-targets,[data-panel-role="soothsayer"]>div>p,[data-panel-role="soothsayer"] [data-auto-inspection] {
   grid-column: 1/-1;
   margin: 0;
 }
 [data-panel-role="mentalist"]>div>button {
+  width: 100%;
+  min-width: 0;
+  white-space: normal;
+  margin: 0;
+}
+[data-panel-role="magician"]:has(>[data-borrowed-role="mentalist"])>div>button {
   width: 100%;
   min-width: 0;
   white-space: normal;
@@ -2792,6 +2922,12 @@ select.master-target-select,#actions-checklist [data-panel-role="prairie_wolf"] 
   gap: 12px;
   margin-top: 16px;
   flex-wrap: wrap;
+}
+
+[data-review-skill=icy-blue] {
+  background: #bae6fd;
+  color: #0c4a6e;
+  border-color: #7dd3fc;
 }
 
 [data-review-skill=red] {
@@ -4930,7 +5066,7 @@ function integrateActorPanels() {
       body.append(row);
     }
     target.classList.add('master-target-select');
-    target.parentElement.classList.add('night-target-row');
+    nativePowerTargetRow(target);
     target.dataset.actionTarget = 'living';
     if (actors.length === 1 && role !== 'sorceress') continue;
     let selected = actors.includes(normalState().narrationOwners?.[prefix])
@@ -5000,6 +5136,9 @@ const PANEL_HUES = {
   direwolf: 'amber',
   doppelganger: 'amber',
   beholder: 'amber',
+  mason: 'amber',
+  mae_nak: 'amber',
+  genie: 'sky',
   cupid: 'pink'
 };
 function panelTokens(role) {
@@ -10561,7 +10700,8 @@ function handleIncomingMessage(data, conn) {
         myAssignment.team,
         myAssignment.desc,
         myAssignment.doppelTargetName || '',
-        myAssignment.wolfDisclosure || []
+        myAssignment.wolfDisclosure || [],
+        myAssignment.added || null
       ]);
       const repeatedCard =
         myAssignedRole &&
@@ -10586,6 +10726,7 @@ function handleIncomingMessage(data, conn) {
       } catch (e) {}
 
       closeTravelerModal();
+      currentGameSessionId = data.gameSessionId || '';
       if (!repeatedCard) renderPlayerCard(myAssignment);
 
       showScreen('screen-player-card');
@@ -12460,6 +12601,27 @@ function refreshNarrationPanelStatuses() {
 
 // Presentation only: consume the guarded inspection result; never visit, inspect or kill.
 
+function nativePowerTargetRow(select, caption) {
+  const row = select.parentElement || summaryNode('div');
+  row.className = 'night-target-row flex items-center justify-between gap-2 text-[11px]';
+  select.className =
+    'master-target-select bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100';
+  if (caption) row.append(summaryNode('span', caption + ':', 'text-slate-400'));
+  if (!select.parentElement) row.append(select);
+  const empty = [...select.options].find((o) => o.value === '');
+  if (empty) empty.textContent = '-- เลือกผู้เล่น / ข้าม --';
+  return row;
+}
+function seerTargetMarkup(prefix, playerOpts) {
+  return `                                        <div class="flex items-center justify-between text-[11px]">
+                                            <span class="text-slate-400">เลือกคนที่ Seer ชี้ส่อง:</span>
+                                            <select id="${prefix}-target-select" class="master-target-select bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100">
+                                                <option value="">-- เลือกผู้เล่น / ข้าม --</option>
+                                                ${playerOpts}
+                                            </select>
+                                        </div>
+                                        <div id="${prefix}-result-display" class="hidden text-xs p-2.5 rounded-lg border font-medium"></div>`;
+}
 // ROLE OWNER: Seer checking box. Edit markup/spacing here, not a later override.
 // Binding is called directly at panel completion, never by copy rendering or a Seer wrapper.
 // Shared actor selector integration: integrateActorPanels; narration: renderNightNarrationControls.
@@ -12472,14 +12634,7 @@ function seerPanelMarkup(step, playerOpts) {
                                         <span class="text-slate-300 font-semibold">${step.name}</span>
                                     </label>
                                     <div id="seer-dropdown" class="hidden pl-6 space-y-2">
-                                        <div class="flex items-center justify-between text-[11px]">
-                                            <span class="text-slate-400">เลือกคนที่ Seer ชี้ส่อง:</span>
-                                            <select id="seer-target-select" class="master-target-select bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100">
-                                                <option value="">-- เลือกผู้เล่นเพื่อส่อง --</option>
-                                                ${playerOpts}
-                                            </select>
-                                        </div>
-                                        <div id="seer-result-display" class="hidden text-xs p-2.5 rounded-lg border font-medium"></div>
+${seerTargetMarkup('seer', playerOpts)}
                                     </div>
                                 </div>
                             `;
@@ -16170,7 +16325,21 @@ function refreshActionTargetSelect(select) {
     options = actionTargetOptions(select);
   const empty = document.createElement('option');
   empty.value = '';
-  empty.textContent = blank;
+  empty.textContent =
+    gameState.gamePhase === 'night' &&
+    ([
+      'wolf-target-select',
+      'wolf-target-select-2',
+      'bg-target-select',
+      'sorcerer2-target-select',
+      'seer-target-select',
+      'spellcaster-target-select'
+    ].includes(select.id) ||
+      ['doppelganger', 'pi', 'priest', 'direwolf', 'cult_leader', 'witch', 'sorceress'].includes(
+        select.closest('[data-panel-role]')?.dataset.panelRole
+      ))
+      ? '-- เลือกผู้เล่น / ข้าม --'
+      : blank;
   select.replaceChildren(empty);
   for (const p of options) {
     const o = document.createElement('option');
@@ -18945,6 +19114,7 @@ renderExpansionPanels = function () {
         const key = p + ':' + gameState.dayCount + ':' + i,
           s = expansionTargetSelect(gameState.players.filter(actionTargetLiving)),
           entry = nativeInspectionEntry('prairie_wolf', p, i);
+        s.options[0].textContent = '-- เลือกผู้เล่น / ข้าม --';
         s.value = entry?.targets[0] || '';
         s.disabled = !actorAvailable(p);
         s.setAttribute('aria-label', 'ตรวจครั้งที่ ' + (i + 1));
@@ -19400,6 +19570,7 @@ function renderNov14Panels() {
     const body = summaryNode('div', undefined, 'pl-6 space-y-2'),
       row = summaryNode('div', undefined, 'night-target-row');
     row.append(select);
+    nativePowerTargetRow(select);
     body.append(row);
     box.append(body);
     if (role === 'aura_seer') {
@@ -19430,7 +19601,7 @@ function renderNov14Panels() {
           if (valid()) nightNativeClear(p, 'alpha');
         };
       }
-      select.options[0].textContent = '-- เลือกผู้เล่น/ข้าม --';
+      select.options[0].textContent = '-- เลือกผู้เล่น / ข้าม --';
       select.disabled = !alphaEligible(p) || !wolfDraft().confirmed;
       if (alphaState().used[p])
         heading.append(
@@ -21701,7 +21872,7 @@ function addedUIAction(box, p, kind, count, label, options = {}) {
   const state = gameState,
     day = gameState.dayCount,
     session = currentGameSessionId;
-  const role = addedRole(p),
+  const role = options.uiRole || addedRole(p),
     c = ADDED_CONFIG[role],
     reason = addedUIReason(p, kind),
     controls = summaryNode('div', undefined, 'space-y-2');
@@ -21737,7 +21908,10 @@ function addedUIAction(box, p, kind, count, label, options = {}) {
     (role === 'leprechaun' || (role === 'magician' && addedMagicianPower(p) === 'leprechaun')) &&
     selects.length === 2
   ) {
-    const victims = addedOriginalPackTargets(),
+    const victims =
+        (typeof nightIntentEditing === 'function' && nightIntentEditing()
+          ? nightIntentState().intents['pack:attack']?.targets
+          : undefined) || addedOriginalPackTargets(),
       first = selects[0],
       second = selects[1];
     first.replaceChildren(...expansionTargetSelect(victims).children);
@@ -21779,6 +21953,10 @@ function addedUIAction(box, p, kind, count, label, options = {}) {
       );
     };
     first.onchange();
+  }
+  for (const select of selects) {
+    const empty = [...select.options].find((o) => o.value === '');
+    if (empty) empty.textContent = '-- เลือกผู้เล่น / ข้าม --';
   }
   let attack;
   if (c.attackSelect) {
@@ -21864,6 +22042,137 @@ function addedUIAction(box, p, kind, count, label, options = {}) {
   box.append(controls);
   return controls;
 }
+
+// The borrowed action uses the native role's actual markup/component with an actor adapter.
+function renderBorrowedNativeInformation(body, p, power) {
+  body.dataset.borrowedRole = power;
+  const state = gameState,
+    night = gameState.dayCount,
+    session = currentGameSessionId,
+    valid = () =>
+      isMod &&
+      body.isConnected &&
+      state === gameState &&
+      night === gameState.dayCount &&
+      session === currentGameSessionId &&
+      nightIntentEditing() &&
+      addedMagicianPower(p) === power,
+    key = nightIntentSlot(p, 'confirm'),
+    frame = nightIntentState(),
+    command = frame?.intents[key],
+    draft = frame?.drafts?.[key],
+    entry = () => nightIntentResults(p).findLast((e) => e.night === night && e.kind === power);
+  if (['leprechaun', 'revealer'].includes(power)) {
+    addedUIAction(
+      body,
+      p,
+      'confirm',
+      power === 'leprechaun' ? 2 : 1,
+      power === 'leprechaun' ? 'เปลี่ยนเป้าหมาย' : 'เปิดโปง',
+      { uiRole: power }
+    );
+    return;
+  }
+  if (power === 'insomniac') {
+    body.append(summaryNode('p', 'ฟังเสียงรอบบ้าน — รับผลหลังจบคืน', 'text-xs text-slate-300'));
+    return;
+  }
+  if (['bodyguard', 'spellcaster', 'sorcerer', 'sorceress', 'aura_seer'].includes(power)) {
+    const select = nativeNightTargetSelect(addedUITargets(p, 'magician')),
+      out = summaryNode('div');
+    body.append(
+      nativePowerTargetRow(
+        select,
+        {
+          bodyguard: 'เลือกคนที่จะป้องกัน',
+          spellcaster: 'เลือกคนที่จะเสกใบ้',
+          sorcerer: 'เลือกคนที่จะวางยา',
+          sorceress: 'เลือกคนที่จะส่อง'
+        }[power]
+      ),
+      out
+    );
+    select.value = command?.targets[0] || '';
+    select.disabled = !!addedUIReason(p);
+    select.setAttribute('aria-label', summaryRoleInfo(power).name + ' เป้าหมาย');
+    select.onchange = () => {
+      if (!valid()) return;
+      if (!select.value) {
+        nightIntentClear(p);
+        addedRenderPanels();
+        return;
+      }
+      addedUICommit(p, 'confirm', [select.value]);
+    };
+    const result = entry();
+    if (power === 'aura_seer')
+      renderAuraResult(out, p, result ? { target: result.targets[0], result: result.value } : null);
+    else if (power === 'sorceress' && result)
+      showInspectionResult(out, 'ผลการส่องหา Seer', result.value);
+    return;
+  }
+  if (power === 'mentalist') {
+    nativePairInformationBody(body, p, power, {
+      available: () => !addedUIReason(p),
+      draft: () => ({ targets: draft?.targets || command?.targets || [], confirmed: !!command }),
+      choose: (t) => {
+        if (!valid()) return;
+        const targets = [...(draft?.targets || command?.targets || [])],
+          i = targets.indexOf(t);
+        if (i >= 0) targets.splice(i, 1);
+        else if (targets.length < 2) targets.push(t);
+        (frame.drafts || (frame.drafts = {}))[key] = { kind: 'confirm', targets };
+        nightIntentClear(p);
+        addedRenderPanels();
+      },
+      confirm: () => {
+        if (valid()) addedUICommit(p, 'confirm', draft?.targets || command?.targets || []);
+      },
+      entry,
+      clear: () => {
+        if (valid()) {
+          delete frame.drafts?.[key];
+          nightIntentClear(p);
+          addedRenderPanels();
+        }
+      }
+    });
+    return;
+  }
+  const prefix = 'borrowed-seer-' + encodeURIComponent(p),
+    holder = summaryNode('div');
+  holder.innerHTML = seerTargetMarkup(
+    prefix,
+    addedUITargets(p, 'magician')
+      .map((t) => '<option value="' + safeGuideMarkup(t) + '">' + safeGuideMarkup(t) + '</option>')
+      .join('')
+  );
+  body.append(...holder.children);
+  const select = body.querySelector('select'),
+    out = body.querySelector('[id$="-result-display"]');
+  select.value = command?.targets[0] || '';
+  select.disabled = !!addedUIReason(p);
+  select.setAttribute('aria-label', 'เลือกคนที่ Seer ชี้ส่อง');
+  select.onchange = () => {
+    if (!valid()) return;
+    if (!select.value) {
+      nightIntentClear(p);
+      addedRenderPanels();
+      return;
+    }
+    addedUICommit(p, 'confirm', [select.value]);
+  };
+  const result = entry();
+  if (result) {
+    out.classList.remove('hidden');
+    seerInspectionResult(out, p, result.targets[0], result.value, {
+      poisoned: !!result.poisoned,
+      lycan: false,
+      traveler: isTraveler(result.targets[0])
+    });
+  }
+}
+
 function addedUIAttackPopup(p) {
   const role = addedRole(p),
     r = summaryRoleInfo(role),
@@ -21936,6 +22245,7 @@ function addedRenderPanels() {
       masonRendered = true;
     }
     const template =
+        { mason: 'beholder', mae_nak: 'beholder', genie: 'genie' }[role] ||
         c.template ||
         (['phra_aphai_mani', 'krai_thong'].includes(role)
           ? 'cutthroat'
@@ -21958,7 +22268,7 @@ function addedRenderPanels() {
       cb.id = 'night-check-' + encodeURIComponent('step:mason');
       bindManualNarration(cb, 'step:mason');
       body.remove();
-      box.append(summaryNode('p', 'ข้อมูลเริ่มเกม — ให้สมาชิกสมาคมลับรู้จักกันเป็นการลับ', 'pl-6 text-[11px]'));
+      box.append(summaryNode('p', 'ให้สมาชิกสมาคมลับรู้จักกันเป็นการลับ', 'pl-6 text-[11px]'));
       continue;
     }
     if (role === 'genie')
@@ -21971,7 +22281,7 @@ function addedRenderPanels() {
       );
     if (role === 'krasue')
       body.append(summaryNode('p', '🍖 อิ่มท้อง ' + (thaiState().points[p] || 0) + '/3'));
-    if (c.limit)
+    if (c.limit && role !== 'ramasun')
       body.append(
         summaryNode(
           'p',
@@ -21982,6 +22292,14 @@ function addedRenderPanels() {
             ' • คงเหลือ ' +
             Math.max(0, c.limit - addedUIUsage(p)),
           'text-xs'
+        )
+      );
+    if (role === 'ramasun' && addedUIUsage(p))
+      heading.append(
+        summaryNode(
+          'span',
+          'ใช้พลังไปแล้ว — เรียกตามลำดับเหมือนเดิม',
+          'text-[10px] text-amber-300 ml-auto'
         )
       );
     if (role === 'rama')
@@ -22134,6 +22452,8 @@ function addedRenderPanels() {
         gameState.dayCount === 1 ? 'ยืนยันคนหวงแหน' : 'เฝ้าคนหวงแหน'
       );
       body.append(summaryNode('p', 'ใช้สิทธิ์เฝ้าแล้ว ' + thaiUsed(p, 'guard') + '/1'));
+    } else if (role === 'magician' && addedMagicianPower(p)) {
+      renderBorrowedNativeInformation(body, p, addedMagicianPower(p));
     } else if (role === 'rama') {
       for (const [kind, label, count] of [
         ['aim', 'เล็ง', 1],
@@ -22174,7 +22494,11 @@ function addedRenderPanels() {
       ? nightIntentResults(p)
       : addedState().results[p] || []
     ).filter((e) => e.night === gameState.dayCount))
-      renderNativeAddedResult(body, p, entry);
+      if (!(
+        role === 'magician' &&
+        ['seer', 'mentalist', 'sorceress', 'aura_seer'].includes(addedMagicianPower(p))
+      ))
+        renderNativeAddedResult(body, p, entry);
     if (role === 'genie') renderGenieRequestControls(body, p);
     host.append(box);
   }
@@ -22186,14 +22510,26 @@ function addedRenderPanels() {
   }
 }
 function addedReplyDialog(player, projection, proxy = false) {
-  document.getElementById('added-private-reply')?.remove();
-  const q = projection?.requests?.[0];
-  if (!q) return;
+  const q = projection?.requests?.[0],
+    existing = document.getElementById('added-private-reply');
+  if (!q) {
+    existing?.remove();
+    return;
+  }
+  if (
+    !proxy &&
+    existing?.dataset.requestId === q.id &&
+    existing.dataset.choices === JSON.stringify(q.choices)
+  )
+    return;
+  existing?.remove();
   const state = gameState,
     session = currentGameSessionId,
     day = gameState.dayCount;
   const d = summaryNode('dialog');
   d.id = 'added-private-reply';
+  d.dataset.requestId = q.id;
+  d.dataset.choices = JSON.stringify(q.choices);
   d.addEventListener('cancel', (e) => e.preventDefault());
   d.className =
     'fixed inset-0 w-screen h-screen max-w-none max-h-none bg-slate-950 text-slate-100 p-6';
@@ -22300,7 +22636,10 @@ function addedReplyDialog(player, projection, proxy = false) {
     wish.dataset.wish = choice;
     wish.className =
       'ballot-option w-full text-left whitespace-normal border-2 border-slate-700 rounded-lg p-3';
-    wish.append(summaryNode('small', descriptions[choice], 'block text-xs text-slate-400'));
+    wish.replaceChildren(
+      summaryNode('strong', labels[choice], 'block w-full'),
+      summaryNode('small', descriptions[choice], 'block w-full text-xs text-slate-400')
+    );
     wishes.append(wish);
   }
   target.onchange = () => {
@@ -22480,6 +22819,21 @@ function addedDeckSetup(resume) {
   };
 })();
 
+function puppetPublicMarkup(q) {
+  const box = summaryNode('section', undefined, 'space-y-3');
+  box.append(summaryNode('h4', q.question, 'font-semibold'));
+  for (const a of q.answers || [])
+    box.append(
+      summaryNode(
+        'p',
+        a.player +
+          ': ' +
+          (a.status === 'answered' ? a.text : a.status === 'declined' ? 'ไม่ขอตอบ' : 'เสียชีวิตก่อนตอบ'),
+        'whitespace-pre-wrap break-words'
+      )
+    );
+  return box;
+}
 function addedPuppetProjection(p) {
   return Object.entries(thaiState().puppets)
     .filter(
@@ -22505,7 +22859,8 @@ function addedPuppetDialog(player, request, proxy = false) {
   d.addEventListener('cancel', (e) => e.preventDefault());
   d.className =
     'fixed inset-0 w-screen h-screen max-w-none max-h-none bg-slate-950 text-slate-100 p-6';
-  d.append(summaryNode('h2', request.question));
+  d.classList.add('space-y-4');
+  d.append(summaryNode('h2', request.question, 'text-lg font-semibold leading-relaxed'));
   const input = summaryNode(
     'textarea',
     undefined,
@@ -22517,8 +22872,7 @@ function addedPuppetDialog(player, request, proxy = false) {
   for (const decline of [false, true])
     d.append(
       addedButton(decline ? 'ไม่ขอตอบ' : 'ยืนยันคำตอบ', () => {
-        if (gameState !== state || currentGameSessionId !== session || gameState.dayCount !== day)
-          return;
+        if ((proxy && gameState !== state) || currentGameSessionId !== session) return;
         if (proxy) {
           if (!addedThaiPuppetAnswer(request.id, player, input.value, decline)) return;
           addedPublish();
@@ -22577,9 +22931,32 @@ function addedPuppetDialog(player, request, proxy = false) {
         box.append(addedButton('ให้ ' + p + ' ตอบคำถามลับ', () => addedPuppetDialog(p, q, true)));
         host.append(box);
       }
-    for (const q of Object.values(thaiState().puppets).filter((q) => q.closed && q.public)) {
-      const box = summaryNode('div', JSON.stringify(q.public));
+    for (const q of Object.values(thaiState().puppets).filter((q) => q.opened)) {
+      const box = summaryNode(
+        'section',
+        undefined,
+        'bg-slate-900 border border-slate-700 rounded-xl p-3 space-y-3'
+      );
       box.dataset.addedPanel = '1';
+      box.append(summaryNode('h4', 'คำตอบหลังจอ — ' + q.question, 'font-semibold'));
+      for (const p of q.targets) {
+        const a = q.answers[p];
+        box.append(
+          summaryNode(
+            'p',
+            p +
+              ': ' +
+              (!a
+                ? 'รอคำตอบ — ไม่ขวางการเปลี่ยนช่วง'
+                : a.status === 'answered'
+                  ? a.text
+                  : a.status === 'declined'
+                    ? 'ไม่ขอตอบ'
+                    : 'เสียชีวิตก่อนตอบ'),
+            'text-sm whitespace-pre-wrap break-words'
+          )
+        );
+      }
       host.append(box);
     }
   };
@@ -22602,8 +22979,7 @@ function addedPuppetDialog(player, request, proxy = false) {
         box.prepend(summaryNode('p', 'พลังคืนนี้: ' + info.added.powerTonight));
       if (info.added.food !== undefined)
         box.prepend(summaryNode('p', '🍖 อิ่มท้อง ' + info.added.food + '/3'));
-      for (const q of info.added.publicAnswers || [])
-        box.append(summaryNode('p', JSON.stringify(q)));
+      for (const q of info.added.publicAnswers || []) box.append(puppetPublicMarkup(q));
     }
     return v;
   };
@@ -22898,7 +23274,11 @@ function addedAssassinWakeRequests() {
     if (!isMod) return;
     const host = document.getElementById('actions-checklist');
     if (!host) return;
-    const s = addedOriginalState();
+    const s =
+        typeof nightIntentEditing === 'function' && nightIntentEditing()
+          ? nightIntentState().information.relationships || addedOriginalState()
+          : addedOriginalState(),
+      links = typeof nightIntentThaiView === 'function' ? nightIntentThaiView() : thaiState();
     const box = summaryNode(
       'section',
       undefined,
@@ -22906,6 +23286,10 @@ function addedAssassinWakeRequests() {
     );
     box.dataset.addedPanel = '1';
     box.append(summaryNode('h3', 'ข้อมูลลับ Mod — ความสัมพันธ์ / ภาพลวง'));
+    if (typeof nightIntentEditing === 'function' && nightIntentEditing())
+      box.append(
+        summaryNode('p', 'ตามการเลือกปัจจุบัน — การเลือกคืนนี้ยังรอประมวลผลจบคืน', 'text-xs text-amber-300')
+      );
     for (const request of Object.values(addedState().genie?.requests || {}))
       if (request.night === gameState.dayCount)
         for (const kind of ['truth', 'aura'])
@@ -22945,7 +23329,7 @@ function addedAssassinWakeRequests() {
           'p',
           'Count Dracula: ' +
             p +
-            ' — ' +
+            ' เลือกเป็นเจ้าสาว: ' +
             brides
               .map((b) => b + ' (' + (addedOriginalAlive(b) ? 'มีชีวิต' : 'เสียชีวิต') + ')')
               .join(', ')
@@ -22954,20 +23338,33 @@ function addedAssassinWakeRequests() {
       if (s.countdowns[p])
         box.append(summaryNode('p', 'Count Dracula: ' + p + ' รอรุ่งเช้า ' + s.countdowns[p].winDawn));
     }
-    for (const [p, link] of Object.entries(thaiState().links))
+    for (const [p, link] of Object.entries(links.links)) {
+      const role =
+          Object.values(links.actions).find(
+            (a) =>
+              a.actor === p &&
+              ['mae_nak', 'sea_ogress', 'tosakanth'].includes(a.role) &&
+              a.targets.includes(link)
+          )?.role || addedRole(p),
+        relation =
+          { mae_nak: 'พี่มาก', sea_ogress: 'คนหวงแหน', tosakanth: 'ผู้ถือหัวใจ' }[role] ||
+          'ผู้มีความสัมพันธ์เดิม';
       box.append(
         summaryNode(
           'p',
-          summaryRoleInfo(addedRole(p)).name +
+          summaryRoleInfo(role).name +
             ': ' +
             p +
-            ' → ' +
+            ' เลือก ' +
             link +
+            ' เป็น' +
+            relation +
             ' (' +
             (addedOriginalAlive(link) ? 'มีชีวิต' : 'เสียชีวิต') +
             ')'
         )
       );
+    }
     for (const [p, v] of Object.entries(s.inversions))
       box.append(
         summaryNode(
@@ -22981,7 +23378,7 @@ function addedAssassinWakeRequests() {
         box.append(
           summaryNode(
             'p',
-            'Illusion Artist: ' + p + ' → ' + v.target + ' (คืนนี้)',
+            'Illusion Artist: ' + p + ' เลือก ' + v.target + ' เป็นเป้าภาพลวงกลับผลตรวจ (คืนนี้)',
             'text-xs text-amber-200'
           )
         );
@@ -23042,7 +23439,7 @@ function addedAssassinWakeRequests() {
       const v = info.added;
       if (v.packVictims)
         box.prepend(summaryNode('p', 'เหยื่อปัจจุบันของฝูง: ' + v.packVictims.join(', ')));
-      if (v.counter)
+      if (v.counter && info.roleId !== 'ramasun')
         box.prepend(
           summaryNode(
             'p',
@@ -23651,12 +24048,7 @@ function addedFinishDawn() {
   };
   const next = nextPhase;
   nextPhase = function (...args) {
-    if (
-      addedGenieWaiting() ||
-      addedPending() ||
-      Object.values(thaiState().puppets).some((q) => q.opened && !q.closed)
-    )
-      return false;
+    if (addedGenieWaiting() || addedPending()) return false;
     if (gameState.gamePhase === 'night' && typeof addedGenieEnd === 'function') {
       addedGenieEnd();
       calculateNightResult();
@@ -24711,7 +25103,6 @@ const ADDED_FIRST_NIGHT_ROLES = new Set([
   'mason',
   'soothsayer',
   'pet_wolf',
-  'mountain_wolf',
   'mae_nak',
   'tosakanth',
   'sea_ogress'
@@ -24722,6 +25113,10 @@ const ADDED_ORDER_BASE = {
   indrajit: 30.1,
   chalawan: 30.1,
   pet_wolf: 6.1,
+  mae_nak: 6.2,
+  beholder: 80,
+  mason: 80.1,
+  soothsayer: 54.9,
   mountain_wolf: 9.1,
   sea_ogress: 29,
   ramasun: 30.7,
@@ -24749,12 +25144,14 @@ function addedCanonicalPriority(role, actor, setup) {
     ADDED_ORDER_BASE[role] ??
     NIGHT_ROLE_META[role]?.[gameState.dayCount === 1 ? 'first' : 'later'] ??
     (ADDED_CONFIG[role] ? 45 : 80);
+  if (role === 'soothsayer') return 654.9;
   if (
     gameState.dayCount === 1 &&
     (setup === true || (setup !== false && ADDED_FIRST_NIGHT_ROLES.has(role)))
   )
     return -200 + base;
   if (role === 'genie') return 100;
+  if (gameState.dayCount === 1 && role === 'wolf') return 299;
   if (role === 'wolf' || ADDED_WOLVES.has(role) || (actor && addedWolfIdentity(actor)))
     return 200 + base;
   if (ADDED_SUPPORT.has(role)) return 400 + base;
@@ -26486,7 +26883,8 @@ function renderGenieRequestControls(box, p) {
       day === gameState.dayCount &&
       session === currentGameSessionId &&
       gameState.gamePhase === 'night';
-  const controls = summaryNode('div', undefined, 'space-y-2');
+  const controls = summaryNode('div', undefined, 'flex flex-wrap gap-3');
+  controls.dataset.genieControls = '1';
   for (const q of addedGeniePending().filter(
     (q) => q.actor === p && ['choice', 'aura'].includes(q.status)
   ))
@@ -26502,17 +26900,27 @@ function renderGenieRequestControls(box, p) {
         addedRenderPanels();
       })
     );
-  for (const q of Object.values(addedState().genie?.requests || {}).filter(
-    (q) => q.actor === p && genieWishEditable(q.id)
-  ))
-    controls.append(
-      addedButton('แก้พรของ ' + q.recipient, () => {
-        if (valid()) {
-          const projection = genieEditProjection(q.id);
-          if (projection) addedReplyDialog(q.recipient, projection, true);
-        }
-      })
-    );
+  for (const q of Object.values(addedState().genie?.requests || {}).filter((q) => q.actor === p)) {
+    if (genieWishEditable(q.id))
+      controls.append(
+        addedButton('แก้พรของ ' + q.recipient, () => {
+          if (valid()) {
+            const projection = genieEditProjection(q.id);
+            if (projection) addedReplyDialog(q.recipient, projection, true);
+          }
+        })
+      );
+    if (genieWishCancelable(q.id))
+      controls.append(
+        addedButton('ยกเลิกพรของ ' + q.recipient, () => {
+          if (valid() && genieEditReply(q.recipient, q.id, 'decline', '')) {
+            genieUiAdvance();
+            addedPublish();
+            addedRenderPanels();
+          }
+        })
+      );
+  }
   controls.append(
     addedButton(
       'ข้าม',
@@ -26525,6 +26933,24 @@ function renderGenieRequestControls(box, p) {
   box.append(controls);
 }
 
+function genieWishCancelable(id) {
+  const a = addedState(),
+    r = a.genie?.requests[id];
+  return (
+    !!r &&
+    isMod &&
+    transferCanMutate() &&
+    gameState.gamePhase === 'night' &&
+    r.night === gameState.dayCount &&
+    a.committedNight !== gameState.dayCount &&
+    !(a.intentUI?.night === gameState.dayCount && a.intentUI.status !== 'editing') &&
+    !gameState.victory?.confirmed &&
+    !r.aura &&
+    !r.truth &&
+    !r.closedWithoutAura &&
+    ['granted', 'truth', 'aura'].includes(r.status)
+  );
+}
 function genieWishEditable(id) {
   const a = addedState(),
     r = a.genie?.requests[id];
@@ -26535,6 +26961,7 @@ function genieWishEditable(id) {
     gameState.gamePhase === 'night' &&
     r.night === gameState.dayCount &&
     a.committedNight !== gameState.dayCount &&
+    !(a.intentUI?.night === gameState.dayCount && a.intentUI.status !== 'editing') &&
     !gameState.victory?.confirmed &&
     !['choice', 'aura'].includes(r.status) &&
     r.choice !== 'truth' &&
@@ -26559,7 +26986,7 @@ function genieEditProjection(id) {
   };
 }
 function genieEditReply(recipient, id, choice, target) {
-  if (!genieWishEditable(id)) return false;
+  if (!(genieWishEditable(id) || (choice === 'decline' && genieWishCancelable(id)))) return false;
   const a = addedState(),
     g = a.genie,
     r = g.requests[id];
@@ -27271,11 +27698,35 @@ function nightIntentEvaluate(frame) {
       for (const p of gameState.players)
         if (addedRole(p) === 'warlock' && !Object.hasOwn(warlockVictims, p))
           warlockVictims[p] = addedWarlockVictims(p);
+      // Borrowed Insomniac is passive, like its native panel: no invented target or extra confirmation.
+      for (const actor of gameState.players)
+        if (
+          addedRole(actor) === 'magician' &&
+          addedMagicianPower(actor) === 'insomniac' &&
+          !commands.some((c) => c.actor === actor)
+        )
+          invoke({
+            key: actor + ':action',
+            adapter: 'added',
+            actor,
+            role: 'magician',
+            kind: 'confirm',
+            targets: [],
+            options: {},
+            night: frame.night
+          });
       return {
         game: transferClone(gameState),
         assignments: transferClone(activeRoleAssignments),
         outcomes,
         information: {
+          relationships: transferClone({
+            owners: addedOriginalState().owners,
+            brides: addedOriginalState().brides,
+            countdowns: addedOriginalState().countdowns,
+            inversions: addedOriginalState().inversions,
+            illusions: addedOriginalState().illusions
+          }),
           thai: transferClone(thaiState()),
           attacks: transferClone(a.attacks),
           warlockVictims,
@@ -28106,6 +28557,12 @@ function installNightIntentUI() {
     )
       return '';
     if (
+      addedRole(p) === 'warlock' &&
+      value === 'ไม่มีการโจมตีฝูงให้ย้าย — เก็บสิทธิ์' &&
+      nightIntentAttackChoices().some((a) => ['pack', 'wolf'].includes(a.kind) && !a.cancelled)
+    )
+      return '';
+    if (
       addedRole(p) === 'ramasun' &&
       value === 'รอฝูงเลือกเหยื่อ' &&
       (nightIntentState().intents['pack:attack'] || gameState.wolfTarget)
@@ -28131,7 +28588,13 @@ function installNightIntentUI() {
       selects = [...controls.querySelectorAll('select')].filter(
         (s) => s.getAttribute('aria-label') !== 'การโจมตีฝูงที่จะเสริม'
       );
-    if (saved?.kind === kind) selects.forEach((s, i) => (s.value = saved.targets[i] || ''));
+    if (saved?.kind === kind) {
+      selects.forEach((s, i) => {
+        s.value = saved.targets[i] || '';
+        if (i === 0 && ['leprechaun', 'warlock'].includes(options.uiRole || addedRole(p)))
+          s.onchange?.();
+      });
+    }
     const status = controls.querySelector('[data-disabled-reason]');
     if (!addedUIReason(p, kind) && status)
       status.textContent =
@@ -28188,7 +28651,7 @@ function installNightIntentUI() {
   addedRenderPanels = function (...args) {
     if (
       isMod &&
-      isGameStarted &&
+      (isGameStarted || gameState.offlineGame) &&
       gameState.gamePhase === 'night' &&
       gameState.players.length &&
       !nightIntentEvaluating
@@ -28412,7 +28875,7 @@ function reviewPart1Action(box, p, kind, count, label, options = {}) {
     selects = [];
   const mountain = role === 'mountain_wolf',
     attack = role === 'ramasun',
-    skill = role === 'chalawan' || (role === 'sea_ogress' && kind === 'guard');
+    skill = role === 'chalawan' || role === 'sea_ogress';
   if (mountain || attack) count = 1;
   for (let i = 0; i < count; i++) {
     const candidates = mountain
@@ -28421,6 +28884,8 @@ function reviewPart1Action(box, p, kind, count, label, options = {}) {
           ? []
           : addedUITargets(p, role),
       select = nativeNightTargetSelect(candidates);
+    if (!mountain && select.firstElementChild)
+      select.firstElementChild.textContent = '-- เลือกผู้เล่น / ข้าม --';
     if (attack)
       for (const a of nightIntentAttackChoices().filter(
         (a) => a.night === night && ['pack', 'wolf'].includes(a.kind)
@@ -28474,6 +28939,7 @@ function reviewPart1Action(box, p, kind, count, label, options = {}) {
       !!reason || used >= total || !selects[0].value
     );
     button.dataset.reviewConfirm = '1';
+    button.dataset.reviewSkill = 'icy-blue';
     selects[0].disabled = !!reason || used >= total;
     selects[0].onchange = () => {
       if (valid()) button.disabled = !!reason || used >= total || !selects[0].value;
@@ -28633,6 +29099,7 @@ const REVIEW_LABELS = {
 };
 const REVIEW_SKILLS = {
   leprechaun: ['เปลี่ยนเป้าหมาย', 'green'],
+  warlock: ['เปลี่ยนเป้าหมาย', 'green'],
   revealer: ['เปิดโปง', 'light-purple'],
   phra_aphai_mani: ['เป่าปี่', 'indigo'],
   jatayu: ['เฝ้า', 'gold']
@@ -28646,7 +29113,7 @@ function reviewRevealProjection() {
     !nightIntentEditing() ||
     !Object.values(f.intents).some(
       (c) =>
-        c.role === 'revealer' ||
+        ['revealer', 'krai_thong'].includes(c.role) ||
         (c.role === 'magician' && addedMagicianPower(c.actor) === 'revealer')
     )
   )
@@ -28682,7 +29149,9 @@ function reviewRevealProjection() {
     return nightIntentQuiet(() => {
       calculate();
       return transferClone(
-        addedState().attacks.filter((a) => a.kind === 'revealer' && a.night === gameState.dayCount)
+        addedState().attacks.filter(
+          (a) => ['revealer', 'krai_thong'].includes(a.kind) && a.night === gameState.dayCount
+        )
       );
     });
   } finally {
@@ -28727,7 +29196,7 @@ function reviewReplaceSkill(button, p, label, color) {
 function installReviewComplete() {
   const action = addedUIAction;
   addedUIAction = function (box, p, kind, count, label, options = {}) {
-    const role = addedRole(p);
+    const role = options.uiRole || addedRole(p);
     if (REVIEW_AUTO_LABELS[role]) {
       const controls = reviewPart1Action(box, p, kind, count, label, options),
         select = controls.querySelector('select');
@@ -28754,6 +29223,10 @@ function installReviewComplete() {
       select.onchange = function (...args) {
         if (!valid()) return;
         change?.apply(this, args);
+        for (const s of selects) {
+          const empty = [...s.options].find((o) => o.value === '');
+          if (empty) empty.textContent = '-- เลือกผู้เล่น / ข้าม --';
+        }
         const status = controls.querySelector('[data-disabled-reason]');
         if (status && !addedUIReason(p, kind)) status.textContent = '';
         controls
@@ -28869,7 +29342,32 @@ function installReviewComplete() {
         );
         body.prepend(deck, current, description);
       }
-      if (role === 'revealer' || (role === 'magician' && addedMagicianPower(p) === 'revealer')) {
+      if (
+        ['leprechaun', 'warlock'].includes(role) ||
+        (role === 'magician' && addedMagicianPower(p) === 'leprechaun')
+      ) {
+        const command = nightIntentState()?.intents[nightIntentSlot(p, 'confirm')];
+        if (command?.kind === 'confirm') {
+          const accepted = nightIntentState()?.outcomes[command.key]?.accepted;
+          body.append(
+            summaryNode(
+              'p',
+              accepted
+                ? 'เป้าหมายเปลี่ยนจาก ' +
+                    command.targets[0] +
+                    ' เป็น ' +
+                    command.targets[1] +
+                    ' — รอจบคืน; เปลี่ยนและยืนยันใหม่ได้'
+                : 'การย้ายเป้ายังไม่สำเร็จ — ตรวจเหยื่อและเป้าทดแทน',
+              'text-xs text-amber-200'
+            )
+          );
+        }
+      }
+      if (
+        ['revealer', 'krai_thong'].includes(role) ||
+        (role === 'magician' && addedMagicianPower(p) === 'revealer')
+      ) {
         const command = nightIntentState()?.intents[nightIntentSlot(p, 'confirm')];
         if (command && nightIntentEditing()) {
           const attack = reveals.find((a) => a.actor === p),
@@ -28885,6 +29383,17 @@ function installReviewComplete() {
                     ? 'เปิดโปงผิด — ผู้เปิดโปงจะเสียชีวิต'
                     : 'เปิดโปงถูก — ' + attack.target + ' จะเสียชีวิต'
                   : 'ไม่มีผู้เสียชีวิตจากการเปิดโปง';
+          if (attack?.occurred)
+            out.append(
+              summaryNode(
+                'p',
+                command.targets[0] +
+                  (attack.target === p
+                    ? ' ไม่ใช่ฝ่ายหมาป่า — ผู้ใช้พลังเป็นผู้รับผลสังหาร'
+                    : ' เป็นฝ่ายหมาป่า — เป้าหมายเป็นผู้รับผลสังหาร'),
+                'font-semibold'
+              )
+            );
           out.append(
             summaryNode('p', result),
             summaryNode(
@@ -29086,7 +29595,14 @@ const MOD_TRACKING_KINDS = [
   'insomniac'
 ];
 function modTrackingAllowed() {
-  return isMod && isGameStarted && transferCanMutate();
+  return (
+    isMod &&
+    (isGameStarted ||
+      (gameState.offlineGame &&
+        gameState.players.length > 0 &&
+        ['night', 'day'].includes(gameState.gamePhase))) &&
+    transferCanMutate()
+  );
 }
 function modTrackingRows() {
   if (!modTrackingAllowed()) return [];
@@ -29259,11 +29775,13 @@ function modTrackingRows() {
           else if (editing && addedLiving(actor))
             add(actor, role, role + ':' + i, [], null, actor, true);
         }
-      } else
-        for (const result of nightIntentResults(actor).filter(
-          (r) => r.night === night && r.inspection
-        ))
+      } else {
+        const entries = nightIntentResults(actor).filter((r) => r.night === night && r.inspection);
+        for (const result of entries)
           add(actor, role, result.kind, result.targets, result, actor, true);
+        if (!entries.length && editing && addedLiving(actor))
+          add(actor, role, role, [], null, actor, true);
+      }
     } else if (role === 'magician') {
       for (const r of nightIntentResults(actor).filter(
         (r) => r.night === night && r.inspection && r.kind !== 'insomniac'
@@ -29330,13 +29848,47 @@ function modTrackingSaveAcknowledgment(id) {
     }
   });
 }
+function renderModNavigation() {
+  const old = document.getElementById('mod-navigation');
+  if (!modTrackingAllowed()) {
+    old?.remove();
+    return;
+  }
+  const host = document.getElementById('gameplay-screen');
+  if (!host || old) return;
+  const nav = summaryNode('nav');
+  nav.id = 'mod-navigation';
+  nav.setAttribute('aria-label', 'ทางลัดผู้ดำเนินเกม');
+  for (const [label, id] of [
+    ['⬆️', 'gameplay-screen'],
+    ['👥 สถานะผู้เล่นทั้งหมด', 'player-status-list']
+  ]) {
+    const b = addedButton(label, () => {
+      if (!isMod) return;
+      const target = document.getElementById(id);
+      target?.scrollIntoView({ block: 'start', behavior: 'auto' });
+      target?.setAttribute('tabindex', '-1');
+      target?.focus({ preventScroll: true });
+    });
+    b.setAttribute('aria-label', id === 'gameplay-screen' ? 'ไปด้านบน' : label);
+    nav.append(b);
+  }
+  host.append(nav);
+}
 function renderModTrackingResults() {
+  renderModNavigation();
   document.getElementById('mod-tracking-results')?.remove();
   if (!modTrackingAllowed()) return;
   const host = document.getElementById('actions-container');
   if (!host) return;
   const rows = modTrackingRows();
-  if (!rows.length) return;
+  if (
+    !rows.length &&
+    !gameState.players.some((p) =>
+      [...MOD_INSPECTION_ROLES, ...MOD_TRACKING_KINDS, 'magician'].includes(addedRole(p))
+    )
+  )
+    return;
   const box = summaryNode(
     'section',
     undefined,
@@ -29346,7 +29898,7 @@ function renderModTrackingResults() {
   box.append(
     summaryNode(
       'h4',
-      '🔎 ผลตรวจคืนนี้ — เฉพาะ Mod',
+      '🔎 ผลสะกดรอย/ตรวจสอบ/เฝ้า — เฉพาะ Mod',
       'text-sm font-semibold text-amber-400 border-b border-slate-700 pb-2'
     )
   );
@@ -29357,6 +29909,14 @@ function renderModTrackingResults() {
       'text-xs text-slate-400'
     )
   );
+  if (!rows.length)
+    box.append(
+      summaryNode(
+        'p',
+        'ยังไม่มีผลในช่วงนี้ — เลือกพลังในแผงบทบาท ผลสะกดรอย/เฝ้าจะปรากฏหลังจบคืน',
+        'text-xs text-slate-300'
+      )
+    );
   for (const row of rows) {
     const item = summaryNode(
       'div',
