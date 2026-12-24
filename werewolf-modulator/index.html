@@ -1465,6 +1465,9 @@ body {
 [data-panel-role="soothsayer"] > div > .community-button:first-of-type {
   font-weight: 700;
 }
+#wolf-target-buttons > .community-button:first-of-type,[data-panel-role="mentalist"] > div > .community-button:first-of-type,[data-panel-role="cutthroat"] > div > .community-button,[data-review-skill],[data-review-confirm] {
+  font-weight: 700;
+}
 #wolf-target-buttons > .community-button + .community-button,
 [data-panel-role="mentalist"] > div > .community-button + .community-button {
   font-weight: 400;
@@ -2710,7 +2713,19 @@ select.master-target-select,#actions-checklist [data-panel-role="prairie_wolf"] 
   line-height: 1.5;
   border-radius: 8px;
 }
+#wolf-target-buttons>button,[data-panel-role="mentalist"]>div>button,[data-panel-role="cutthroat"]>div>button,#cutthroat-choice button,[data-review-skill],[data-review-confirm] {
+  min-height: 32px;
+  padding: 6px 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  border-radius: 8px;
+}
 #wolf-target-buttons>button:first-of-type,[data-panel-role="cutthroat"]>div>button,#cutthroat-choice-confirm {
+  background: #e11d48;
+  color: #fff;
+  border-color: #be123c;
+}
+#wolf-target-buttons>button:first-of-type,[data-panel-role="cutthroat"]>div>button,#cutthroat-choice-confirm,[data-review-skill] {
   background: #e11d48;
   color: #fff;
   border-color: #be123c;
@@ -2721,6 +2736,11 @@ select.master-target-select,#actions-checklist [data-panel-role="prairie_wolf"] 
   border-color: #6366f1;
 }
 [data-panel-role="soothsayer"]>div>button:first-of-type {
+  background: #4338ca;
+  color: #fff;
+  border-color: #6366f1;
+}
+[data-panel-role="mentalist"]>div>button:first-of-type,[data-review-confirm] {
   background: #4338ca;
   color: #fff;
   border-color: #6366f1;
@@ -2772,6 +2792,54 @@ select.master-target-select,#actions-checklist [data-panel-role="prairie_wolf"] 
   gap: 12px;
   margin-top: 16px;
   flex-wrap: wrap;
+}
+
+[data-review-skill=red] {
+  background: #e11d48;
+  color: #fff;
+  border-color: #be123c;
+}
+
+[data-review-skill=light-purple] {
+  background: #c4b5fd;
+  color: #2e1065;
+  border-color: #a78bfa;
+}
+
+[data-review-skill=indigo] {
+  background: #4f46e5;
+  color: #fff;
+  border-color: #4338ca;
+}
+
+[data-review-skill=gold] {
+  background: #ca8a04;
+  color: #fff;
+  border-color: #a16207;
+}
+
+[data-review-skill=rama-green] {
+  background: #15803d;
+  color: #fff;
+  border-color: #166534;
+}
+
+[data-review-skill=purple] {
+  background: #9333ea;
+  color: #fff;
+  border-color: #7e22ce;
+}
+
+[data-review-skill=green] {
+  background: #4d7c0f;
+  color: #fff;
+  border-color: #3f6212;
+}
+
+[data-review-skill=dark-green] {
+  background: #365314;
+  color: #fff;
+  border-color: #1a2e05;
 }
 </style>
 </head>
@@ -7359,9 +7427,13 @@ function summarySnapshot(result) {
           noFaction: gameState.rolePlayerMap[name] === 'grave_robber',
           team: gameState.travelers?.admitted?.[name]?.team || '',
           trueRole: n.trueRoles?.[name] || '',
-          cult: Object.values(n.cult || {}).some((members) => members.includes(name))
+          cult: Object.values(n.cult || {}).some((members) => members.includes(name)),
+          bride: Object.values(gameState.added?.original?.brides || {}).some((members) =>
+            members.includes(name)
+          )
         })),
-        events: summaryJournal().events
+        events: summaryJournal().events,
+        draculas: typeof summaryDraculas === 'function' ? summaryDraculas() : []
       })
     )
   );
@@ -7443,6 +7515,7 @@ function summaryShow(snapshot) {
     wolf: 'ฝ่ายหมาป่า',
     village: 'ฝ่ายชาวบ้าน',
     cult: 'Cult Leader',
+    count_dracula: 'Count Dracula',
     tanner: 'Tanner',
     draw: 'เสมอ'
   };
@@ -7459,7 +7532,7 @@ function summaryShow(snapshot) {
   for (const p of snapshot.players) {
     const row = summaryNode('div', undefined, 'summary-player'),
       identity = summaryNode('div', undefined, 'summary-identity');
-    identity.append(summaryNode('span', p.name + (p.cult ? ' 🌀' : '')));
+    identity.append(summaryNode('span', p.name + (p.cult ? ' 🌀' : '') + (p.bride ? ' 👰' : '')));
     const shownFinal =
       p.initial === 'drunk' && p.final === 'drunk' && p.trueRole ? p.trueRole : p.final;
     if (p.initial !== shownFinal) {
@@ -7499,6 +7572,7 @@ function summaryShow(snapshot) {
     roster.append(row);
   }
   d.append(roster);
+  if (typeof summaryDraculaProgress === 'function') summaryDraculaProgress(d, snapshot);
   for (const phase of summaryPhases(snapshot)) {
     const events = snapshot.events.filter((e) => e.day === phase.day && e.phase === phase.phase),
       night = phase.phase === 'night',
@@ -7965,7 +8039,9 @@ function victoryReceive(data, conn) {
     if (
       data.result?.session !== data.session ||
       data.result.version !== 1 ||
-      !['tanner', 'cult', 'village', 'wolf', 'draw'].includes(data.result.winner) ||
+      !['tanner', 'cult', 'village', 'wolf', 'draw', 'krasue', 'count_dracula'].includes(
+        data.result.winner
+      ) ||
       !Array.isArray(data.result.players) ||
       !Array.isArray(data.result.events)
     )
@@ -21647,7 +21723,7 @@ function addedUIAction(box, p, kind, count, label, options = {}) {
     reason = addedUIReason(p, kind),
     controls = summaryNode('div', undefined, 'space-y-2');
   controls.dataset.action = kind;
-  const status = summaryNode('p', reason || 'เลือกและยืนยันการกระทำ', 'text-xs text-slate-300');
+  const status = summaryNode('p', reason || '', 'text-xs text-slate-300');
   status.dataset.disabledReason = '1';
   controls.append(status);
   const selects = [];
@@ -21855,6 +21931,7 @@ function addedRenderPanels() {
     const role = addedRole(p),
       c = ADDED_CONFIG[role];
     if (
+      gameState.gamePhase !== 'night' ||
       !c ||
       c.deathOnly ||
       c.passive ||
@@ -28002,9 +28079,7 @@ function installNightIntentUI() {
     const status = controls.querySelector('[data-disabled-reason]');
     if (!addedUIReason(p, kind) && status)
       status.textContent =
-        f.intents[key]?.kind === kind
-          ? 'ยืนยันแล้ว — เปลี่ยนเป้าหมายและยืนยันใหม่ได้ก่อนจบคืน'
-          : 'เลือกและยืนยันการกระทำ';
+        f.intents[key]?.kind === kind ? 'ยืนยันแล้ว — เปลี่ยนเป้าหมายและยืนยันใหม่ได้ก่อนจบคืน' : '';
     const invalidate = () => {
       (f.drafts || (f.drafts = {}))[key] = {
         kind,
@@ -28130,8 +28205,777 @@ function installNightIntentUI() {
   };
 }
 
+// User review PART 1, 23 December. Dropdowns declare reversible night intentions.
+const REVIEW_PART1_ROLES = new Set([
+  'pet_wolf',
+  'mountain_wolf',
+  'sea_ogress',
+  'tosakanth',
+  'mae_nak',
+  'genie',
+  'indrajit',
+  'chalawan',
+  'ramasun',
+  'krahang',
+  'illusion_artist',
+  'nang_tani'
+]);
+const REVIEW_PART1_LABELS = {
+  pet_wolf: 'เลือกเจ้านาย',
+  sea_ogress: 'เลือกคนหวงแหน',
+  mae_nak: 'เลือกพี่มาก',
+  genie: 'เลือกผู้ถูตะเกียง',
+  krahang: 'เลือกคนที่จะบินสะกดรอย',
+  illusion_artist: 'เลือกคนที่จะพรางผลกลับด้าน',
+  nang_tani: 'เลือกคนที่จะพาหลบภัย'
+};
+function reviewPart1Valid(state, night, session) {
+  return (
+    state === gameState &&
+    night === gameState.dayCount &&
+    session === currentGameSessionId &&
+    isMod &&
+    transferCanMutate() &&
+    gameState.gamePhase === 'night' &&
+    !gameState.victory?.confirmed
+  );
+}
+function reviewMountainCommands(p) {
+  return Object.values(nightIntentState()?.intents || {}).filter(
+    (c) => c.actor === p && c.adapter === 'mountain'
+  );
+}
+function reviewMountainGroup(center) {
+  const seats = addedOriginalSeats(),
+    i = seats.indexOf(center);
+  return i < 0
+    ? []
+    : [seats[(i + seats.length - 1) % seats.length], center, seats[(i + 1) % seats.length]];
+}
+function reviewMountainEligible(p, center) {
+  const targets = reviewMountainGroup(center);
+  return (
+    targets.length === 3 &&
+    new Set(targets).size === 3 &&
+    targets.every((t) => t !== p && addedLiving(t))
+  );
+}
+function reviewMountainTotal(p) {
+  const f = nightIntentState();
+  if (!f) return addedMountainWolfCount();
+  return (
+    (f.mountainTotals || (f.mountainTotals = {}))[p] ??
+    (f.mountainTotals[p] = addedMountainWolfCount())
+  );
+}
+function reviewMountainConfirm(p, center) {
+  if (
+    !isMod ||
+    !transferCanMutate() ||
+    !nightIntentEditing() ||
+    addedRole(p) !== 'mountain_wolf' ||
+    gameState.dayCount !== 1 ||
+    !addedLiving(p) ||
+    !reviewMountainEligible(p, center) ||
+    addedUIReason(p)
+  )
+    return false;
+  const f = nightIntentState(),
+    used = reviewMountainCommands(p).length;
+  if (used >= reviewMountainTotal(p)) return false;
+  const key = p + ':mountain:' + String(used).padStart(3, '0'),
+    command = {
+      key,
+      adapter: 'mountain',
+      actor: p,
+      role: 'mountain_wolf',
+      kind: 'confirm',
+      targets: reviewMountainGroup(center),
+      options: {},
+      night: f.night
+    };
+  f.intents[key] = command;
+  f.revision++;
+  nightIntentRefresh();
+  if (!f.outcomes[key]?.accepted) {
+    delete f.intents[key];
+    f.revision++;
+    nightIntentRefresh();
+    return false;
+  }
+  command.inspection = f.information.added[p].find((e) => e.id === key).value;
+  // Separate commands retain every checked group, including repeated centers, in order.
+  addedRenderPanels();
+  return true;
+}
+nightIntentExecutors.mountain = function (c) {
+  if (
+    gameState.dayCount !== 1 ||
+    !addedLiving(c.actor) ||
+    !addedCanAct(c.actor) ||
+    isPoisoned(c.actor) ||
+    isBedridden(c.actor) ||
+    c.targets.length !== 3 ||
+    new Set(c.targets).size !== 3 ||
+    c.targets.some((t) => t === c.actor || !addedLiving(t))
+  )
+    return false;
+  const a = addedState(),
+    key = c.key;
+  if (a.actions[key]) return false;
+  const denied = c.targets.some(addedInspectionDenied),
+    value = Object.hasOwn(c, 'inspection')
+      ? c.inspection
+      : denied
+        ? null
+        : c.targets.some(isSeerDetectionTarget);
+  addedVisit(c.actor, c.targets, 'mountain_wolf:' + key);
+  const entry = addedOriginalResult(c.actor, 'mountain_wolf', c.targets, value);
+  entry.id = key;
+  entry.center = c.targets[1];
+  a.actions[key] = { ...c, result: value };
+  return true;
+};
+function reviewPart1Action(box, p, kind, count, label, options = {}) {
+  const role = addedRole(p),
+    state = gameState,
+    night = gameState.dayCount,
+    session = currentGameSessionId,
+    valid = () => reviewPart1Valid(state, night, session) && controls.isConnected,
+    reason = addedUIReason(p, kind),
+    controls = summaryNode('div', undefined, 'space-y-2');
+  controls.dataset.action = kind;
+  if (reason) {
+    const status = summaryNode('p', reason, 'text-xs text-slate-300');
+    status.dataset.disabledReason = '1';
+    controls.append(status);
+  }
+  const f = nightIntentState(),
+    key = nightIntentSlot(p, kind),
+    saved = f?.drafts?.[key] || f?.intents[key],
+    selects = [];
+  const mountain = role === 'mountain_wolf',
+    attack = role === 'ramasun',
+    skill = role === 'chalawan' || (role === 'sea_ogress' && kind === 'guard');
+  if (mountain || attack) count = 1;
+  for (let i = 0; i < count; i++) {
+    const candidates = mountain
+        ? addedUITargets(p, role).filter((t) => reviewMountainEligible(p, t))
+        : attack
+          ? []
+          : addedUITargets(p, role),
+      select = nativeNightTargetSelect(candidates);
+    if (attack)
+      for (const a of nightIntentAttackChoices().filter(
+        (a) => a.night === night && ['pack', 'wolf'].includes(a.kind)
+      )) {
+        const opt = summaryNode('option', a.target);
+        opt.value = a.id;
+        select.append(opt);
+      }
+    const text = mountain
+      ? 'เลือกคนกลาง'
+      : attack
+        ? 'การโจมตีฝูงที่จะเสริม'
+        : REVIEW_PART1_LABELS[role] ||
+          'เป้าหมาย ' + (i + 1) + (role === 'indrajit' && i === 1 ? ' (ไม่บังคับ)' : '');
+    select.setAttribute('aria-label', text);
+    select.disabled = !!reason;
+    if (!mountain && saved?.kind === kind)
+      select.value = attack ? saved.options?.attackId || '' : saved.targets[i] || '';
+    const row = summaryNode(
+      'div',
+      undefined,
+      'night-target-row flex items-center justify-between gap-2 text-[11px]'
+    );
+    row.append(summaryNode('span', text + ':', 'text-slate-400'), select);
+    controls.append(row);
+    selects.push(select);
+  }
+  const draft = () => {
+    if (!valid() || !nightIntentEditing() || addedUIReason(p, kind)) return false;
+    const targets = attack ? [] : selects.map((s) => s.value).filter(Boolean),
+      opts = { ...options, ...(attack ? { attackId: selects[0].value } : {}) };
+    (f.drafts || (f.drafts = {}))[key] = {
+      kind,
+      targets: selects.map((s) => s.value),
+      options: opts
+    };
+    nightIntentClear(p, key.slice(p.length + 1));
+    if ((attack ? selects[0].value : targets.length) && !skill)
+      nightIntentSubmit(p, kind, targets, opts);
+    return true;
+  };
+  if (mountain) {
+    const total = reviewMountainTotal(p),
+      used = reviewMountainCommands(p).length;
+    controls.prepend(summaryNode('p', total - used + '/' + total, 'text-xs'));
+    const button = addedButton(
+      'ยืนยัน',
+      () => {
+        if (valid()) reviewMountainConfirm(p, selects[0].value);
+      },
+      !!reason || used >= total || !selects[0].value
+    );
+    button.dataset.reviewConfirm = '1';
+    selects[0].disabled = !!reason || used >= total;
+    selects[0].onchange = () => {
+      if (valid()) button.disabled = !!reason || used >= total || !selects[0].value;
+    };
+    controls.append(button);
+  } else if (skill) {
+    for (const select of selects)
+      select.onchange = () => {
+        if (draft()) addedRenderPanels();
+      };
+    const used =
+      role === 'sea_ogress'
+        ? !!thaiUsed(p, 'guard')
+        : kind === 'kidnap'
+          ? !!thaiUsed(p, 'kidnap')
+          : !!thaiState().caves[p]?.used;
+    // Use the Cutthroat component itself; shared CSS changes only the requested palette.
+    nativeAttackPanelButton(
+      controls,
+      used,
+      label,
+      () => {
+        if (!valid() || addedUIReason(p, kind)) return;
+        const targets = selects.map((s) => s.value).filter(Boolean);
+        if (kind === 'kidnap' && !targets.length) {
+          nightIntentClear(p);
+          return;
+        }
+        addedUICommit(p, kind, targets, options);
+      },
+      !!reason
+    );
+    const button = controls.lastElementChild;
+    button.dataset.reviewSkill =
+      role === 'sea_ogress' ? 'purple' : kind === 'kidnap' ? 'green' : 'dark-green';
+  } else
+    for (const select of selects)
+      select.onchange = () => {
+        if (draft()) addedRenderPanels();
+      };
+  box.append(controls);
+  return controls;
+}
+function installReviewPart1() {
+  const action = addedUIAction;
+  addedUIAction = function (box, p, kind, ...args) {
+    const role = addedRole(p);
+    if (REVIEW_PART1_ROLES.has(role) && role !== 'genie')
+      return reviewPart1Action(box, p, kind, ...args);
+    const controls = action(box, p, kind, ...args);
+    if (role === 'genie') {
+      const select = controls.querySelector('select'),
+        status = controls.querySelector('[data-disabled-reason]');
+      if (status && !addedUIReason(p, kind)) status.remove();
+      if (select) {
+        select.setAttribute('aria-label', REVIEW_PART1_LABELS.genie);
+        select.parentElement.querySelector('span').textContent = REVIEW_PART1_LABELS.genie + ':';
+      }
+      const button = [...controls.querySelectorAll('button')].at(-1);
+      if (button) {
+        button.dataset.reviewConfirm = '1';
+        const submit = button.onclick;
+        button.onclick = () => (select?.value ? submit() : false);
+      }
+    }
+    return controls;
+  };
+  const render = addedRenderPanels;
+  addedRenderPanels = function (...args) {
+    const value = render(...args);
+    for (const panel of document.querySelectorAll('[data-added-panel][data-actor]')) {
+      const p = panel.dataset.actor,
+        role = addedRole(p);
+      if (!REVIEW_PART1_ROLES.has(role)) continue;
+      for (const b of panel.querySelectorAll('button')) if (b.textContent === 'ข้าม') b.remove();
+      for (const text of panel.querySelectorAll('p')) {
+        if (
+          text.textContent.startsWith('ใช้แล้ว ') &&
+          ['pet_wolf', 'genie', 'indrajit', 'krahang', 'nang_tani'].includes(role)
+        ) {
+          const used = addedUIUsage(p),
+            remaining = Math.max(0, (role === 'genie' ? 3 : 2) - used),
+            copy = {
+              genie: 'คงเหลือพร ' + remaining + '/3',
+              indrajit: 'คงเหลือศรนาคบาศ ' + remaining + '/2 ครั้ง',
+              krahang: 'เหลือบินสะกดรอยอีก ' + remaining + '/2 ครั้ง',
+              nang_tani: 'เหลือพาเข้าดงกล้วยอีก ' + remaining + '/2 ครั้ง'
+            };
+          if (copy[role]) text.textContent = copy[role];
+          else text.remove();
+        }
+        if (role === 'sea_ogress' && text.textContent.startsWith('ใช้สิทธิ์เฝ้าแล้ว ')) text.remove();
+        if (
+          role === 'chalawan' &&
+          (text.textContent.startsWith('ใช้แล้ว ') || text.textContent.startsWith('สิทธิ์หลบถ้ำ '))
+        )
+          text.remove();
+      }
+      if (role === 'mountain_wolf')
+        for (const out of panel.querySelectorAll('[data-secret-result]')) {
+          const entries = nightIntentResults(p).filter((e) => e.night === gameState.dayCount),
+            index = [...panel.querySelectorAll('[data-secret-result]')].indexOf(out),
+            entry = entries[index];
+          if (entry) out.prepend(summaryNode('p', entry.targets.join(' • '), 'text-xs'));
+        }
+      if (role === 'chalawan' && thaiState().caves[p]?.used)
+        panel
+          .querySelector('label')
+          ?.append(summaryNode('span', 'ใช้สิทธิ์หลบถ้ำแล้ว', 'text-[10px] text-amber-300 ml-auto'));
+      const exhausted =
+        (role === 'sea_ogress' && thaiUsed(p, 'guard')) ||
+        (role === 'chalawan' && thaiUsed(p, 'kidnap'));
+      if (exhausted)
+        panel
+          .querySelector('label')
+          ?.append(
+            summaryNode(
+              'span',
+              role === 'chalawan' ? 'ใช้ลักพาตัวไปแล้ว' : 'ใช้พลังไปแล้ว — เรียกตามลำดับเหมือนเดิม',
+              'text-[10px] text-amber-300 ml-auto'
+            )
+          );
+    }
+    return value;
+  };
+  // A blank, never-confirmed recipient means no request this night. Do not close a
+  // pending accepted request, undo a delivered information result, or refund a grant.
+  const next = nextPhase;
+  nextPhase = function (...args) {
+    if (
+      isMod &&
+      transferCanMutate() &&
+      gameState.gamePhase === 'night' &&
+      nightIntentEditing() &&
+      !addedGenieWaiting()
+    )
+      addedGenieEnd();
+    return next(...args);
+  };
+}
+
+// Cumulative 24 December review. Keep native controls and the night transaction boundary.
+const REVIEW_AUTO_LABELS = {
+  mermaid: 'เลือกคนที่ยอมตายแทนได้',
+  hanuman: 'เลือกคนที่สะกดรอย',
+  mekhala: 'เลือกผู้ที่จะส่องผ่านมณีแก้ว',
+  suvannamaccha: 'เลือกคนที่จะแอบสืบ',
+  krasue: 'เลือกคนที่จะเป็นซาก',
+  count_dracula: 'เลือกเจ้าสาว'
+};
+const REVIEW_LABELS = {
+  ...REVIEW_AUTO_LABELS,
+  leprechaun: ['เลือกเป้าหมาย', 'เลือกเป้าหมายใหม่'],
+  revealer: 'เลือกคนที่จะเปิดโปง',
+  shadow_puppeteer: ['เลือกผู้ที่จะถูกถามคนที่ 1', 'เลือกผู้ที่จะถูกถามคนที่ 2'],
+  jatayu: 'เลือกคนที่จะเฝ้า'
+};
+const REVIEW_SKILLS = {
+  leprechaun: ['เปลี่ยนเป้าหมาย', 'green'],
+  revealer: ['เปิดโปง', 'light-purple'],
+  phra_aphai_mani: ['เป่าปี่', 'indigo'],
+  jatayu: ['เฝ้า', 'gold']
+};
+// Run the real damage/protection calculation only against the disposable evaluated state.
+// No projected death, protection cost, private message or victory escapes this sandbox.
+function reviewRevealProjection() {
+  const f = nightIntentState();
+  if (
+    !isMod ||
+    !nightIntentEditing() ||
+    !Object.values(f.intents).some(
+      (c) =>
+        c.role === 'revealer' ||
+        (c.role === 'magician' && addedMagicianPower(c.actor) === 'revealer')
+    )
+  )
+    return [];
+  const evaluated = nightIntentEvaluate(f),
+    live = gameState,
+    assignments = activeRoleAssignments,
+    peers = connectedPeers,
+    old = nightIntentEvaluating,
+    calculate = calculateNightResult,
+    globals = {
+      wolfButtonDraft,
+      summaryCapture,
+      summaryCause,
+      bomberSeatSnapshot,
+      graveBypass,
+      addedBiteContext,
+      addedResolvingDeathAttacks,
+      addedBondPreview,
+      addedDawnRendering,
+      activeMadBomber,
+      judgeExecutionPending,
+      madBomberContext,
+      addedCalculating,
+      addedDeathScanning,
+      addedDawnFinishing
+    };
+  try {
+    gameState = evaluated.game;
+    activeRoleAssignments = evaluated.assignments;
+    connectedPeers = {};
+    nightIntentEvaluating = true;
+    return nightIntentQuiet(() => {
+      calculate();
+      return transferClone(
+        addedState().attacks.filter((a) => a.kind === 'revealer' && a.night === gameState.dayCount)
+      );
+    });
+  } finally {
+    gameState = live;
+    activeRoleAssignments = assignments;
+    connectedPeers = peers;
+    nightIntentEvaluating = old;
+    ({
+      wolfButtonDraft,
+      summaryCapture,
+      summaryCause,
+      bomberSeatSnapshot,
+      graveBypass,
+      addedBiteContext,
+      addedResolvingDeathAttacks,
+      addedBondPreview,
+      addedDawnRendering,
+      activeMadBomber,
+      judgeExecutionPending,
+      madBomberContext,
+      addedCalculating,
+      addedDeathScanning,
+      addedDawnFinishing
+    } = globals);
+  }
+}
+function reviewReplaceSkill(button, p, label, color) {
+  const holder = summaryNode('div'),
+    click = button.onclick;
+  nativeAttackPanelButton(
+    holder,
+    !!ADDED_CONFIG[addedRole(p)].limit && addedUIUsage(p) >= ADDED_CONFIG[addedRole(p)].limit,
+    label,
+    click,
+    button.disabled
+  );
+  const replacement = holder.firstElementChild;
+  replacement.dataset.reviewSkill = color;
+  button.replaceWith(replacement);
+  return replacement;
+}
+function installReviewComplete() {
+  const action = addedUIAction;
+  addedUIAction = function (box, p, kind, count, label, options = {}) {
+    const role = addedRole(p);
+    if (REVIEW_AUTO_LABELS[role]) {
+      const controls = reviewPart1Action(box, p, kind, count, label, options),
+        select = controls.querySelector('select');
+      select.setAttribute('aria-label', REVIEW_AUTO_LABELS[role]);
+      select.parentElement.querySelector('span').textContent = REVIEW_AUTO_LABELS[role] + ':';
+      return controls;
+    }
+    const controls = action(box, p, kind, count, label, options);
+    if (REVIEW_PART1_ROLES.has(role)) return controls;
+    const state = gameState,
+      night = gameState.dayCount,
+      session = currentGameSessionId,
+      valid = () => reviewPart1Valid(state, night, session) && controls.isConnected,
+      selects = [...controls.querySelectorAll('select')],
+      button = [...controls.children].findLast((e) => e.tagName === 'BUTTON');
+    for (const [i, select] of selects.entries()) {
+      const copy = REVIEW_LABELS[role],
+        text = Array.isArray(copy) ? copy[i] : copy;
+      if (text) {
+        select.setAttribute('aria-label', text);
+        select.parentElement.querySelector('span').textContent = text + ':';
+      }
+      const change = select.onchange;
+      select.onchange = function (...args) {
+        if (!valid()) return;
+        change?.apply(this, args);
+        const status = controls.querySelector('[data-disabled-reason]');
+        if (status && !addedUIReason(p, kind)) status.textContent = '';
+        controls
+          .closest('[data-added-panel]')
+          ?.querySelectorAll('[data-reveal-projection]')
+          .forEach((e) => e.remove());
+      };
+    }
+    const status = controls.querySelector('[data-disabled-reason]');
+    if (status && !addedUIReason(p, kind)) status.remove();
+    if (button) {
+      const click = button.onclick;
+      button.onclick = () => {
+        if (!valid() || selects.some((s) => !s.value)) return false;
+        return click();
+      };
+      const skill =
+        REVIEW_SKILLS[role] ||
+        (role === 'rama' && kind !== 'cancel'
+          ? [label, kind === 'aim' ? 'rama-green' : 'red']
+          : null);
+      if (skill) reviewReplaceSkill(button, p, ...skill);
+      else {
+        button.dataset.reviewConfirm = '1';
+        if (role === 'shadow_puppeteer') {
+          const row = summaryNode('div');
+          row.dataset.reviewConfirmRow = '1';
+          button.replaceWith(row);
+          row.append(button);
+        }
+      }
+    }
+    return controls;
+  };
+  const render = addedRenderPanels;
+  addedRenderPanels = function (...args) {
+    const value = render(...args),
+      reveals = reviewRevealProjection();
+    for (const panel of document.querySelectorAll('[data-added-panel][data-actor]')) {
+      const p = panel.dataset.actor,
+        role = addedRole(p),
+        body = panel.children[1];
+      if (REVIEW_PART1_ROLES.has(role)) continue;
+      for (const b of panel.querySelectorAll('button')) if (b.textContent === 'ข้าม') b.remove();
+      for (const line of panel.querySelectorAll('p')) {
+        if (
+          line.textContent.startsWith('ใช้แล้ว ') &&
+          ['warlock', 'shadow_puppeteer', 'krai_thong', 'phra_aphai_mani'].includes(role)
+        )
+          line.remove();
+        if (role === 'jatayu' && line.textContent.startsWith('ใช้แล้ว '))
+          line.textContent = 'เฝ้าสืบได้อีก ' + Math.max(0, 2 - addedUIUsage(p)) + '/2 ครั้ง';
+        if (role === 'rama' && line.textContent.startsWith('ลูกศรคงเหลือ '))
+          line.textContent = 'ลูกศรคงเหลือ ' + Math.max(0, 1 - thaiUsed(p, role)) + '/1';
+        if (role === 'krasue' && line.textContent.startsWith('🍖'))
+          line.textContent = line.textContent.replace('🍖 ', '');
+      }
+      if (role === 'leprechaun')
+        body.prepend(
+          summaryNode(
+            'p',
+            'เหยื่อฝูง: ' +
+              nightIntentAttackChoices()
+                .filter((a) => a.kind === 'pack')
+                .map((a) => a.target)
+                .join(', ')
+          )
+        );
+      if (role === 'krai_thong' || role === 'assassin') {
+        const b = [...body.querySelectorAll('button')].find(
+          (b) => b.textContent === 'เลือกเป้าหมาย' || b.textContent === 'ใช้พลังแล้ว'
+        );
+        if (b) reviewReplaceSkill(b, p, role === 'krai_thong' ? 'เลือกคู่ต่อสู้' : 'เลือกเป้าหมาย', 'red');
+      }
+      if (
+        ['warlock', 'shadow_puppeteer', 'krai_thong', 'phra_aphai_mani', 'jatayu'].includes(role) &&
+        addedUIUsage(p) >= ADDED_CONFIG[role].limit
+      )
+        panel
+          .querySelector('label')
+          ?.append(
+            summaryNode(
+              'span',
+              'ใช้พลังไปแล้ว — เรียกตามลำดับเหมือนเดิม',
+              'text-[10px] text-amber-300 ml-auto'
+            )
+          );
+      if (role === 'magician') {
+        for (const line of [...body.children])
+          if (line.tagName === 'P' && /^(พลังคืนนี้:|สำรับ Mod:|ยืมเฉพาะพลัง)/.test(line.textContent))
+            line.remove();
+        const power = addedMagicianPower(p),
+          deck = summaryNode(
+            'p',
+            'สำรับ Mod: ' +
+              (addedOriginalState().decks[p]?.cards || [])
+                .map((x) => summaryRoleInfo(x).name)
+                .join(' → ')
+          ),
+          current = summaryNode('p', 'พลังคืนนี้: '),
+          info = summaryRoleButton(power);
+        info.dataset.magicianPower = power;
+        info.onclick = () => {
+          if (isMod && panel.isConnected) summaryRoleCard(power);
+        };
+        current.append(info);
+        const description = summaryNode(
+          'p',
+          power
+            ? addedMagicianRestrictions(power).split('; ').slice(2).join('; ')
+            : 'รอจัดสำรับก่อนเริ่มเกม',
+          'text-xs text-slate-300'
+        );
+        body.prepend(deck, current, description);
+      }
+      if (role === 'revealer' || (role === 'magician' && addedMagicianPower(p) === 'revealer')) {
+        const command = nightIntentState()?.intents[nightIntentSlot(p, 'confirm')];
+        if (command && nightIntentEditing()) {
+          const attack = reveals.find((a) => a.actor === p),
+            out = summaryNode('div', undefined, 'bg-slate-950 border border-slate-700 rounded p-2');
+          out.dataset.revealProjection = p;
+          const result =
+            !attack || !attack.occurred
+              ? 'พลังถูกระงับ — ไม่มีการเปิดโปง'
+              : attack.blocked
+                ? 'เป้ารอดจากการป้องกัน'
+                : attack.killed
+                  ? attack.target === p
+                    ? 'เปิดโปงผิด — ผู้เปิดโปงจะเสียชีวิต'
+                    : 'เปิดโปงถูก — ' + attack.target + ' จะเสียชีวิต'
+                  : 'ไม่มีผู้เสียชีวิตจากการเปิดโปง';
+          out.append(
+            summaryNode('p', result),
+            summaryNode(
+              'p',
+              'Mod เท่านั้น — ผลคาดการณ์ตามการเลือกปัจจุบัน รอประมวลผลจบคืน ยังไม่ยืนยันการตาย',
+              'text-xs text-amber-300'
+            )
+          );
+          body.append(out);
+        }
+      }
+    }
+    return value;
+  };
+  const statuses = renderPlayerStatusList;
+  renderPlayerStatusList = function (...args) {
+    const value = statuses(...args);
+    document.querySelectorAll('[data-bride-status]').forEach((e) => e.remove());
+    if (!isMod) return value;
+    const rows = document.getElementById('player-status-list')?.children || [],
+      brides = new Set(Object.values(addedOriginalState().brides).flat());
+    for (const [i, p] of gameState.players.entries())
+      if (brides.has(p)) {
+        const name = rows[i]?.querySelector('span.font-semibold');
+        if (name) {
+          const badge = summaryNode('span', '👰', 'ml-1');
+          badge.dataset.brideStatus = p;
+          badge.title = 'เจ้าสาว Dracula — Mod เท่านั้น';
+          badge.setAttribute('aria-label', badge.title);
+          name.after(badge);
+        }
+      }
+    return value;
+  };
+}
+
+// Final-summary projection only: never publish the original private relationship ledger.
+// Read committed brides, not staged intents, and never refresh/mutate victory state here.
+function summaryDraculas() {
+  const s = gameState.added?.original,
+    players = gameState.players;
+  const holders = [
+    ...new Set([
+      ...players.filter((p) => addedRole(p) === 'count_dracula'),
+      ...Object.keys(s?.brides || {})
+    ])
+  ].filter((p) => players.includes(p));
+  return holders.map((name) => {
+    const brides = [...new Set(s?.brides?.[name] || [])].filter((p) => players.includes(p)),
+      alive = brides.filter(addedOriginalAlive).length,
+      holderAlive = addedOriginalAlive(name),
+      c = s?.countdowns?.[name];
+    const countdown =
+      holderAlive && alive === 3 && c && c.brides.every(addedOriginalAlive)
+        ? { winDawn: c.winDawn }
+        : null;
+    return { name, brides, alive, dead: brides.length - alive, holderAlive, countdown };
+  });
+}
+function summaryDraculaProgress(dialog, snapshot) {
+  if (!snapshot.draculas?.length) return;
+
+  for (const d of snapshot.draculas) {
+    let progress;
+    if (!d.holderAlive) progress = 'Dracula เสียชีวิต — ไม่สามารถชนะได้ / ยกเลิกการนับถอยหลัง';
+    else if (d.alive !== 3)
+      progress =
+        'ยังไม่ครบเจ้าสาวมีชีวิต 3 คน' +
+        (d.alive < 3 ? ' — ขาดอีก ' + (3 - d.alive) + ' คน' : '') +
+        ' / ยังไม่นับถอยหลัง';
+    else if (!d.countdown) progress = 'เจ้าสาวมีชีวิตครบ 3 คน — รอเริ่มการนับถอยหลัง';
+    else
+      progress =
+        'เจ้าสาวมีชีวิตครบ 3 คน — ต้องให้ Dracula และเจ้าสาวทั้งสามรอดผ่านวันและคืนถัดไป; ตรวจชัยชนะรุ่งเช้า ' +
+        d.countdown.winDawn +
+        (snapshot.day >= d.countdown.winDawn ? ' (ถึงกำหนดตรวจแล้ว)' : '');
+    dialog.append(
+      summaryNode(
+        'p',
+        'Count Dracula ' +
+          d.name +
+          ': เจ้าสาวมีชีวิต ' +
+          d.alive +
+          ' / เสียชีวิต ' +
+          d.dead +
+          ' — ' +
+          progress,
+        'summary-dracula-count'
+      )
+    );
+  }
+}
+
+// Cosmetic night narration only: never create a bride, notice or receipt here.
+function installBrideModCue() {
+  const action = addedUIAction;
+  addedUIAction = function (box, p, kind, ...args) {
+    const controls = action(box, p, kind, ...args);
+    if (addedRole(p) !== 'count_dracula' || kind !== 'confirm') return controls;
+    const select = controls.querySelector('select'),
+      state = gameState,
+      night = gameState.dayCount,
+      session = currentGameSessionId;
+    if (!select) return controls;
+    const cue = summaryNode('p', '', 'text-xs text-amber-300');
+    cue.dataset.brideModCue = '1';
+    controls.append(cue);
+    const update = () => {
+      const valid =
+        isMod &&
+        transferCanMutate() &&
+        gameState === state &&
+        gameState.dayCount === night &&
+        currentGameSessionId === session &&
+        nightIntentEditing() &&
+        !addedUIReason(p, kind) &&
+        addedUITargets(p, 'count_dracula').includes(select.value);
+      cue.textContent = valid ? 'สะกิด ' + select.value + ' เพื่อแจ้งว่าเป็นเจ้าสาว' : '';
+      cue.hidden = !valid;
+    };
+    const change = select.onchange;
+    select.onchange = function (...event) {
+      if (
+        !isMod ||
+        !transferCanMutate() ||
+        gameState !== state ||
+        gameState.dayCount !== night ||
+        currentGameSessionId !== session ||
+        !nightIntentEditing() ||
+        addedUIReason(p, kind)
+      ) {
+        update();
+        return;
+      }
+      change?.apply(this, event);
+      update();
+    };
+    update();
+    return controls;
+  };
+}
+
 installNightIntentUI();
 installNightNativeIntents();
+installReviewPart1();
+installReviewComplete();
+installBrideModCue();
 </script>
 </body>
 </html>
