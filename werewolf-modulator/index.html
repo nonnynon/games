@@ -2924,54 +2924,116 @@ select.master-target-select,#actions-checklist [data-panel-role="prairie_wolf"] 
   flex-wrap: wrap;
 }
 
+/* Two independent bottom rows keep navigation clear of connection control. */
+#mod-navigation {
+  bottom: calc(4.5rem + env(safe-area-inset-bottom,0px));
+  flex-direction: row;
+  align-items: center;
+}
+#mod-status-popup {
+  position: fixed;
+  z-index: 40;
+  right: 1rem;
+  bottom: calc(8rem + env(safe-area-inset-bottom,0px));
+  width: min(44rem,calc(100vw - 2rem));
+  max-height: calc(100dvh - 10rem);
+  display: flex;
+  flex-direction: column;
+  background: #0f172a;
+  color: #e2e8f0;
+  border: 1px solid #475569;
+  border-radius: .75rem;
+  box-shadow: 0 8px 30px #0009;
+  padding: 0 1rem 1rem;
+}
+#mod-status-popup[hidden] {
+  display: none;
+}
+#mod-status-popup header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: 1rem 0 .5rem;
+  background: #0f172a;
+  border-bottom: 1px solid #334155;
+}
+#mod-status-popup h2 {
+  font-size: 16px;
+  font-weight: 600;
+  flex: 1;
+}
+#mod-status-rows {
+  overflow: auto;
+  min-height: 0;
+  padding-top: .5rem;
+  overscroll-behavior: contain;
+}
+#mod-status-rows .mod-role-preview {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  min-height: 32px;
+}
+.return-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 0;
+}
+.return-row>span {
+  flex: 1;
+  min-width: 100px;
+}
+.return-row select {
+  max-width: 100%;
+  background: #0f172a;
+  color: #e2e8f0;
+}
+.return-row button {
+  min-height: 44px;
+}
 [data-review-skill=icy-blue] {
   background: #bae6fd;
   color: #0c4a6e;
   border-color: #7dd3fc;
 }
-
 [data-review-skill=red] {
   background: #e11d48;
   color: #fff;
   border-color: #be123c;
 }
-
 [data-review-skill=light-purple] {
   background: #c4b5fd;
   color: #2e1065;
   border-color: #a78bfa;
 }
-
 [data-review-skill=indigo] {
   background: #4f46e5;
   color: #fff;
   border-color: #4338ca;
 }
-
 [data-review-skill=gold] {
   background: #ca8a04;
   color: #fff;
   border-color: #a16207;
 }
-
 [data-review-skill=rama-green] {
   background: #15803d;
   color: #fff;
   border-color: #166534;
 }
-
 [data-review-skill=purple] {
   background: #9333ea;
   color: #fff;
   border-color: #7e22ce;
 }
-
 [data-review-skill=green] {
   background: #4d7c0f;
   color: #fff;
   border-color: #3f6212;
 }
-
 [data-review-skill=dark-green] {
   background: #365314;
   color: #fff;
@@ -3052,7 +3114,7 @@ select.master-target-select,#actions-checklist [data-panel-role="prairie_wolf"] 
             <div class="bg-slate-900/60 border border-slate-800/80 p-4 rounded-xl text-center space-y-2">
                 <span class="text-xs text-slate-400">ต้องการเข้าร่วมห้องที่เพื่อนสร้างไว้?</span>
                 <div class="flex gap-2">
-                    <input type="text" id="manual-room-input" placeholder="กรอกรหัสห้อง เช่น WW-1234" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 uppercase focus:outline-none focus:border-amber-500 font-mono">
+                    <div class="flex flex-1 min-w-0 items-center bg-slate-950 border border-slate-700 rounded-lg focus-within:border-amber-500 font-mono"><span id="manual-room-prefix" class="pl-3 text-xs text-slate-100" aria-hidden="true">WW-</span><input type="text" id="manual-room-input" inputmode="numeric" pattern="[0-9]{4}" required autocomplete="off" spellcheck="false" enterkeyhint="go" aria-label="เลขรหัสห้อง 4 หลัก หลัง WW-" placeholder="1234" class="w-full min-w-0 bg-transparent px-3 py-2 text-xs text-slate-100 focus:outline-none"></div>
                     <button onclick="joinManualRoom()" class="bg-slate-800 hover:bg-slate-700 text-amber-400 px-4 py-2 rounded-lg text-xs font-semibold border border-slate-700 whitespace-nowrap">
                         เข้าร่วม
                     </button>
@@ -7945,6 +8007,7 @@ function victoryControl(result) {
     const timer = document.getElementById('timer-card');
     if (timer) timer.before(panel);
     else document.getElementById('gameplay-screen').append(panel);
+    renderReturnManagement();
   }
   panel.hidden = !isMod || !result;
   const view = victoryPresentation(result, snapshot);
@@ -8214,6 +8277,384 @@ function victoryReset() {
   document.getElementById('victory-dialog')?.remove();
   document.getElementById('victory-check')?.remove();
 }
+// Connection-only state commits atomically in the private durable owner record.
+// A rebind never checkpoints unrelated mid-phase gameplay.
+let returnPending = new Map(),
+  returnEndpointId = '',
+  returnRequestMode = false;
+function returnValidateBindings(b) {
+  const id = (x) =>
+    typeof x === 'string' &&
+    /^[-a-zA-Z0-9_]{1,128}$/.test(x) &&
+    !['__proto__', 'constructor', 'prototype'].includes(x);
+  if (
+    !b ||
+    ['aliases', 'revoked', 'suspended'].some(
+      (k) => !b[k] || typeof b[k] !== 'object' || Array.isArray(b[k])
+    )
+  )
+    throw Error('ข้อมูลสิทธิ์อุปกรณ์เสียหาย');
+  if (
+    Object.entries(b.aliases).some(([k, v]) => !id(k) || !id(v)) ||
+    ['revoked', 'suspended'].some((k) =>
+      Object.entries(b[k]).some(([key, v]) => !id(key) || v !== true)
+    )
+  )
+    throw Error('ข้อมูลสิทธิ์อุปกรณ์เสียหาย');
+  return b;
+}
+function returnBindings() {
+  if (isMod && activeRoomCode && !gameState.offlineGame) {
+    const r = transferRead('room:' + activeRoomCode);
+    if (!transferOwned()) throw Error('ไม่พบสิทธิ์เจ้าของห้อง');
+    if (r.endpointBindings) return transferClone(returnValidateBindings(r.endpointBindings));
+  }
+  return transferClone(
+    returnValidateBindings(
+      gameState.endpointBindings || { aliases: {}, revoked: {}, suspended: {} }
+    )
+  );
+}
+function returnPersist(b) {
+  try {
+    if (!isMod || !transferCanMutate() || !transferOwned()) throw Error('ไม่พบสิทธิ์เจ้าของห้อง');
+    returnValidateBindings(b);
+    const r = transferRead('room:' + activeRoomCode);
+    if (!transferSame(r, transferAuthority) || r.tab !== transferTab || r.state !== 'active')
+      throw Error('สิทธิ์เจ้าของห้องเปลี่ยน');
+    // localStorage.setItem is atomic: a thrown write leaves the old record intact.
+    // Prepare everything first; no fallible readback after the successful commit.
+    const copy = transferClone(b),
+      text = JSON.stringify({ ...r, endpointBindings: copy });
+    localStorage.setItem(transferPrefix + 'room:' + activeRoomCode, text);
+    gameState.endpointBindings = copy;
+    return true;
+  } catch (e) {
+    transferStatus = 'บันทึกสิทธิ์อุปกรณ์ไม่ได้ — ยังไม่อนุมัติการเชื่อมต่อ';
+    alert(transferStatus);
+    return false;
+  }
+}
+function returnTransferBindings(departing) {
+  const b = returnBindings();
+  for (const [id, target] of Object.entries(b.aliases))
+    if (target === departing) {
+      b.revoked[id] = true;
+      delete b.aliases[id];
+    }
+  b.revoked[departing] = true;
+  delete b.suspended[departing];
+  const source = returnEndpointId || myDeviceId;
+  delete b.revoked[source];
+  delete b.suspended[myDeviceId];
+  if (source !== myDeviceId) {
+    b.revoked[myDeviceId] = true;
+    b.aliases[source] = myDeviceId;
+  }
+  return b;
+}
+function returnLive(q) {
+  return (
+    !!q &&
+    q.room === activeRoomCode &&
+    q.session === currentGameSessionId &&
+    q.until > Date.now() &&
+    q.conn.open &&
+    connectedPeers[q.conn.peer] === q.conn
+  );
+}
+function returnQueue(data, conn) {
+  if (
+    !isMod ||
+    !transferCanMutate() ||
+    !conn?.open ||
+    connectedPeers[conn.peer] !== conn ||
+    data.room !== activeRoomCode ||
+    typeof data.id !== 'string' ||
+    !/^[-a-zA-Z0-9_]{1,128}$/.test(data.id) ||
+    ['constructor', 'prototype', '__proto__'].includes(data.id) ||
+    typeof data.requestId !== 'string' ||
+    data.requestId.length > 200
+  )
+    return true;
+  const name = String(data.name || '').trim();
+  if (!name || name.length > 40) return true;
+  for (const [key, q] of returnPending) if (!returnLive(q)) returnPending.delete(key);
+  const old = returnPending.get(data.id);
+  if (
+    (old && (old.conn !== conn || old.requestId !== data.requestId)) ||
+    [...returnPending.values()].some((q) => q.conn === conn && q.id !== data.id)
+  )
+    return true;
+  if (!old && returnPending.size >= 30) {
+    rejectJoin(conn, 'คำขอเต็ม กรุณารอสักครู่');
+    return true;
+  }
+  conn.wwPendingReturn = true;
+  conn.wwReturnId = data.id;
+  conn.wwJoinRequestId = data.requestId;
+  delete conn.wwPlayerId;
+  const q = old || {
+    id: data.id,
+    name,
+    conn,
+    room: activeRoomCode,
+    session: currentGameSessionId,
+    until: Date.now() + 120000,
+    requestId: data.requestId
+  };
+  returnPending.set(data.id, q);
+  transferSend(conn, 'RETURN_PENDING', { requestId: data.requestId, traveler: isGameStarted });
+  renderReturnManagement();
+  return true;
+}
+function returnApprove(id, participant) {
+  const q = returnPending.get(id),
+    p = joinedPlayers.find((p) => p.id === participant);
+  if (!isMod || !transferCanMutate() || !returnLive(q) || !p || p.testBot) return false;
+  if (
+    !confirm(
+      'เชื่อมอุปกรณ์คำขอ ' + q.name + ' กลับเป็น ' + p.name + '? อุปกรณ์เดิมจะหมดสิทธิ์ โดยคงบทและที่นั่งเดิม'
+    )
+  )
+    return false;
+  if (
+    !returnLive(q) ||
+    !transferCanMutate() ||
+    joinedPlayers.some((other) => other.id === id && other.id !== p.id)
+  )
+    return false;
+  let b;
+  try {
+    b = returnBindings();
+  } catch (e) {
+    alert('อ่านสิทธิ์อุปกรณ์ไม่ได้ — ยังไม่อนุมัติ');
+    return false;
+  }
+  for (const [endpoint, target] of Object.entries(b.aliases))
+    if (target === p.id) {
+      b.revoked[endpoint] = true;
+      delete b.aliases[endpoint];
+    }
+  b.revoked[p.id] = true;
+  delete b.suspended[p.id];
+  delete b.revoked[id];
+  b.aliases[id] = p.id;
+  for (const c of Object.values(connectedPeers))
+    if (c !== q.conn && c.wwEndpointId === id && c.wwPlayerId !== p.id) return false;
+  if (!returnPersist(b)) return false;
+  for (const [key, c] of Object.entries(connectedPeers))
+    if (c !== q.conn && c.wwPlayerId === p.id) {
+      delete connectedPeers[key];
+      delete c.wwPlayerId;
+      try {
+        transferSend(c, 'RETURN_DISCONNECTED', {});
+        setTimeout(() => {
+          try {
+            c.close();
+          } catch (e) {}
+        }, 250);
+      } catch (e) {}
+    }
+  q.conn.wwPendingReturn = false;
+  q.conn.wwPlayerId = p.id;
+  q.conn.wwEndpointId = id;
+  q.conn.wwRoleSchemaVersion = 2;
+  q.conn.wwJoinRequestId = q.requestId;
+  returnPending.delete(id);
+  syncHost.delete(p.id);
+  transferSend(q.conn, 'RETURN_BOUND', { requestId: q.requestId, participantId: p.id });
+  acknowledgeJoin(q.conn);
+  if (isGameStarted) sendPrivateAssignment(q.conn);
+  renderReturnManagement();
+  return true;
+}
+function returnDisconnect(id) {
+  const p = joinedPlayers.find((p) => p.id === id);
+  if (
+    !isMod ||
+    !transferCanMutate() ||
+    !p ||
+    !confirm('ตัดการเชื่อมต่อ ' + p.name + ' เท่านั้น? ไม่ลบผู้เล่นหรือเปลี่ยนสถานะชีวิต')
+  )
+    return false;
+  let b;
+  try {
+    b = returnBindings();
+  } catch (e) {
+    alert('อ่านสิทธิ์อุปกรณ์ไม่ได้ — ยังไม่ตัดการเชื่อมต่อ');
+    return false;
+  }
+  b.suspended[id] = true;
+  if (!returnPersist(b)) return false;
+  for (const [key, c] of Object.entries(connectedPeers))
+    if (c.wwPlayerId === id) {
+      delete connectedPeers[key];
+      delete c.wwPlayerId;
+      try {
+        transferSend(c, 'RETURN_DISCONNECTED', {});
+        setTimeout(() => {
+          try {
+            c.close();
+          } catch (e) {}
+        }, 250);
+      } catch (e) {}
+    }
+  syncHost.delete(id);
+  renderReturnManagement();
+  return true;
+}
+function returnReceive(data, conn) {
+  if (!data || data.room !== activeRoomCode) return false;
+  if (!isMod) {
+    if (!['RETURN_PENDING', 'RETURN_BOUND', 'RETURN_DISCONNECTED'].includes(data.type))
+      return false;
+    if (conn !== playerModConn || !transferEnvelope(data, conn)) return true;
+    if (data.type === 'RETURN_DISCONNECTED') {
+      stopJoinIntent();
+      if (recoveryState) recoveryState.manualHold = true;
+      updatePlayerConnBadge(false, 'Mod ตัดการเชื่อมต่อ — ขอเชื่อมกลับเมื่อพร้อม');
+      return true;
+    }
+    if (data.requestId !== joinRequestId) return true;
+    if (data.type === 'RETURN_PENDING') {
+      clearTimeout(joinDeadline);
+      joinDeadline = null;
+      updatePlayerConnBadge(false, 'รอ Mod เลือกผู้เล่นเดิมเพื่อเชื่อมกลับ (2 นาที)');
+      if (data.traveler && !document.getElementById('return-traveler-button')) {
+        const b = communityButton('ฉันเป็นผู้เล่นใหม่ — ขอเข้าเป็น Traveler', () => {
+          broadcastMessage({ type: 'RETURN_TRAVELER' });
+          b.remove();
+        });
+        b.id = 'return-traveler-button';
+        document.getElementById('btn-player-join').after(b);
+      }
+      return true;
+    }
+    if (typeof data.participantId === 'string') {
+      returnRequestMode = false;
+      returnEndpointId = returnEndpointId || myDeviceId;
+      myDeviceId = data.participantId; /* memory only: stored endpoint ID must remain distinct */
+    }
+    return true;
+  }
+  let b;
+  try {
+    b = returnBindings();
+  } catch (e) {
+    return true;
+  }
+  if (
+    conn?.wwPlayerId &&
+    (b.suspended[conn.wwPlayerId] || b.revoked[conn.wwEndpointId || conn.wwPlayerId]) &&
+    data.type !== 'PLAYER_JOIN' &&
+    data.type !== 'RETURN_REQUEST'
+  )
+    return true;
+  if (conn?.wwPendingReturn && data.type === 'RETURN_TRAVELER') {
+    const q = returnPending.get(conn.wwReturnId);
+    if (
+      !returnLive(q) ||
+      !isGameStarted ||
+      !transferCanMutate() ||
+      b.revoked[q.id] ||
+      b.aliases[q.id] ||
+      joinedPlayers.some((p) => p.id === q.id)
+    )
+      return true;
+    conn.wwPendingReturn = false;
+    conn.wwPlayerId = q.id;
+    returnPending.delete(q.id);
+    offerTraveler(conn);
+    return true;
+  }
+  if (conn?.wwPendingReturn && data.type !== 'PLAYER_JOIN' && data.type !== 'RETURN_REQUEST')
+    return true;
+  if (data.type === 'RETURN_REQUEST') return returnQueue(data, conn);
+  if (data.type !== 'PLAYER_JOIN') return false;
+  const endpoint = data.id;
+  if (
+    typeof endpoint !== 'string' ||
+    !/^[-a-zA-Z0-9_]{1,128}$/.test(endpoint) ||
+    ['__proto__', 'constructor', 'prototype'].includes(endpoint) ||
+    !conn?.open ||
+    connectedPeers[conn.peer] !== conn
+  )
+    return true;
+  const target = b.aliases[endpoint];
+  if (target && !b.suspended[target] && !b.revoked[endpoint]) {
+    conn.wwEndpointId = endpoint;
+    transferSend(conn, 'RETURN_BOUND', { requestId: data.requestId, participantId: target });
+    data.id = target;
+    const p = joinedPlayers.find((p) => p.id === target);
+    if (!p) return true;
+    data.name = p.name;
+    return false;
+  }
+  if (b.revoked[endpoint] || b.suspended[endpoint] || (target && b.suspended[target]))
+    return returnQueue(data, conn);
+  if (
+    !joinedPlayers.some((p) => p.id === endpoint) &&
+    (isGameStarted ||
+      joinedPlayers.length >= getTotalPlayersCount() ||
+      joinedPlayers.some((p) => p.name === String(data.name || '').trim()))
+  )
+    return returnQueue(data, conn);
+  return false;
+}
+function renderReturnManagement() {
+  const prior = document.getElementById('manual-return-panel'),
+    choices = prior?.querySelectorAll
+      ? [...prior.querySelectorAll('select')].map((s) => s.value)
+      : [];
+  prior?.remove();
+  if (!isMod || !transferCanMutate() || gameState.offlineGame) return;
+  const host =
+    document.getElementById('ww-seating-panel') || document.getElementById('screen-mod-lobby');
+  if (!host) return;
+  const panel = communityNode('section');
+  panel.id = 'manual-return-panel';
+  panel.append(communityNode('h3', 'การเชื่อมต่อผู้เล่นเดิม'));
+  for (const [index, p] of joinedPlayers.entries()) {
+    const row = communityNode('div', undefined, 'return-row'),
+      online = Object.values(connectedPeers).some((c) => c.open && c.wwPlayerId === p.id);
+    row.append(communityNode('span', p.name + ' · ' + (online ? 'ออนไลน์' : 'ออฟไลน์')));
+    const select = communityNode('select');
+    select.setAttribute('aria-label', 'คำขอเชื่อมกลับเป็น ' + p.name);
+    const empty = communityNode('option', 'เลือกคำขออุปกรณ์');
+    empty.value = '';
+    select.append(empty);
+    for (const q of returnPending.values())
+      if (returnLive(q)) {
+        const o = communityNode('option', q.name);
+        o.value = q.id;
+        select.append(o);
+      }
+    select.value = choices[index] || '';
+    row.append(
+      select,
+      communityButton('เชื่อมกลับ', () => returnApprove(select.value, p.id)),
+      communityButton('ตัดการเชื่อมต่อ', () => returnDisconnect(p.id), !online)
+    );
+    panel.append(row);
+  }
+  host.append(panel);
+}
+function requestManualReturn() {
+  if (isMod || !activeRoomCode) return;
+  returnRequestMode = true;
+  if (recoveryState) recoveryState.manualHold = false;
+  if (!joinIntent) beginJoinIntent();
+  if (playerModConn?.open)
+    broadcastMessage({
+      type: 'RETURN_REQUEST',
+      id: returnEndpointId || recoveryStorageRead('ww_device_id') || myDeviceId,
+      name: myPlayerName,
+      requestId: joinRequestId
+    });
+  else forceRetryConnection();
+}
+
 // One room-scoped controller. No game state is rebuilt during transport recovery.
 let recoveryState = null;
 function recoveryDelay(attempt) {
@@ -8328,7 +8769,14 @@ function recoveryModStatus(ready) {
   if (n) n.textContent = ready ? '🟢 สัญญาณออนไลน์ พร้อมรับผู้เล่น' : '🟡 สัญญาณขาด กำลังเชื่อมต่อห้องเดิม';
 }
 function recoveryCreatePeer(r) {
-  if (!recoveryCurrent(r) || typeof Peer === 'undefined' || navigator.onLine === false) return;
+  if (
+    !recoveryCurrent(r) ||
+    r.manualHold ||
+    r.signalAttempt >= 6 ||
+    typeof Peer === 'undefined' ||
+    navigator.onLine === false
+  )
+    return;
   const old = peerInstance;
   peerInstance = null;
   if (r.mod) connectedPeers = {};
@@ -8402,8 +8850,10 @@ function recoveryCreatePeer(r) {
     if (!current()) return;
     if (err?.type === 'peer-unavailable' && !r.mod) {
       recoveryDropPlayer(r);
+      updatePlayerConnBadge(false, 'ไม่พบห้อง: ตรวจรหัสและให้ Mod เปิดห้องไว้ แล้วลองใหม่');
       return;
     }
+    if (!r.mod) updatePlayerConnBadge(false, 'ติดต่อเซิร์ฟเวอร์สัญญาณไม่ได้: ตรวจอินเทอร์เน็ตแล้วลองใหม่');
     // Only a never-advertised empty generation-zero room can select a different canonical code.
     if (
       err?.type === 'unavailable-id' &&
@@ -8448,7 +8898,7 @@ function recoveryCreatePeer(r) {
               room: activeRoomCode,
               joinedCount: joinedPlayers.length,
               totalTarget: getTotalPlayersCount(),
-              playersList: joinedPlayers.map((p) => p.name)
+              playersList: []
             })
           );
         } catch (e) {}
@@ -8526,6 +8976,11 @@ function connectPlayerToMod(roomCode, targetId) {
   const r = recoveryState;
   if (!r || !recoveryCurrent(r) || r.mod || roomCode !== r.room || navigator.onLine === false)
     return;
+  if (r.manualHold) return;
+  if (r.dataAttempt >= 6) {
+    updatePlayerConnBadge(false, 'เชื่อมต่อไม่สำเร็จหลังลองหลายครั้ง — ตรวจเครือข่ายและกดเชื่อมใหม่');
+    return;
+  }
   const now = Date.now();
   if (playerModConn) {
     if (playerModConn.open) return;
@@ -8594,13 +9049,16 @@ function connectPlayerToMod(roomCode, targetId) {
     }
   });
   const failed = () => {
-    if (current()) recoveryDropPlayer(r);
+    if (current()) {
+      recoveryDropPlayer(r);
+      updatePlayerConnBadge(false, 'ช่องทาง WebRTC ขาด: ลองสลับเครือข่ายแล้วเชื่อมใหม่');
+    }
   };
   conn.on('close', failed);
   conn.on('error', failed);
 }
 function recoverySignalTick(r, now) {
-  if (!recoveryCurrent(r)) return;
+  if (!recoveryCurrent(r) || r.manualHold || r.signalAttempt >= 6) return;
   const p = peerInstance;
   if (navigator.onLine === false) return;
   if (!p || p.destroyed) {
@@ -8699,6 +9157,7 @@ function recoveryTick() {
 }
 function recoveryWake(force = false) {
   const r = recoveryState;
+  if (r?.manualHold) return;
   if (!r || !recoveryCurrent(r)) return;
   const now = Date.now();
   if (!force && now - r.lastWake < 400) return;
@@ -8724,6 +9183,8 @@ function forceRetryConnection() {
   r.lastManual = Date.now();
   recoveryDropPlayer(r, false);
   r.dataAttempt = 0;
+  r.signalAttempt = 0;
+  r.manualHold = false;
   recoveryWake(true);
 }
 function recoveryRequestOwn() {
@@ -8878,6 +9339,15 @@ function transferRead(k) {
   return s ? JSON.parse(s) : null;
 }
 function transferWrite(k, v) {
+  if (k.startsWith('room:')) {
+    const old = transferRead(k);
+    if (
+      old?.instance === v.instance &&
+      old.endpointBindings &&
+      !Object.hasOwn(v, 'endpointBindings')
+    )
+      v = { ...v, endpointBindings: old.endpointBindings };
+  }
   if (k.startsWith('pin:')) {
     const old = transferRead(k);
     if (
@@ -9211,6 +9681,7 @@ function transferSnapshot(t) {
   delete c.survey.versions[myDeviceId];
   return {
     v: 1,
+    endpointBindings: returnTransferBindings(t.target),
     room: activeRoomCode,
     authority: transferClone(transferAuthority),
     next: { generation: transferAuthority.generation + 1, owner: t.target },
@@ -9235,6 +9706,10 @@ function transferValidate(s) {
       throw Error('ข้อมูลล็อบบี้ไม่ถูกต้อง');
     },
     roles = new Set(ROLES_DATABASE.map((r) => r.id));
+  if (s?.endpointBindings) {
+    const b = returnValidateBindings(s.endpointBindings);
+    if (Object.values(b.aliases).some((id) => !s.roster?.some((p) => p.id === id))) fail();
+  }
   if (
     !s ||
     s.v !== 1 ||
@@ -9617,10 +10092,18 @@ function transferInstall(t, p) {
   const s = t.snapshot,
     old = peerInstance;
   const a = { ...t.successor, tab: transferTab };
-  transferWrite('room:' + s.room, { ...a, state: 'active' });
+  transferWrite('room:' + s.room, {
+    ...a,
+    state: 'active',
+    endpointBindings: s.endpointBindings || { aliases: {}, revoked: {}, suspended: {} }
+  });
   transferWrite('pin:' + s.room, a);
   transferAuthority = a;
   joinedPlayers = transferClone(s.roster);
+  gameState.endpointBindings = transferClone(
+    s.endpointBindings || { aliases: {}, revoked: {}, suspended: {} }
+  );
+  returnPending.clear();
   currentRoleCounts = transferClone(s.counts);
   gameState.selectedRoles = [...s.roles];
   gameState.pendingDrunkRole = s.drunk;
@@ -9887,7 +10370,7 @@ function transferReceive(data, conn) {
     // First join has no pinned authority yet; the existing admission owner validates it.
     if (
       isMod &&
-      data.type === 'PLAYER_JOIN' &&
+      ['PLAYER_JOIN', 'RETURN_REQUEST'].includes(data.type) &&
       conn?.open &&
       connectedPeers[conn.peer] === conn &&
       transferCanMutate() &&
@@ -10167,7 +10650,11 @@ window.onload = function () {
   const roomParam = params.get('room');
   if (roomParam) {
     // Direct Player Join Flow
-    activeRoomCode = roomParam.trim().toUpperCase();
+    activeRoomCode = normalizeJoinRoom(roomParam);
+    if (!activeRoomCode) {
+      alert('รหัสห้องไม่ถูกต้อง ใช้ WW-1234 หรือ 1234');
+      return;
+    }
     document.getElementById('player-view-room-code').innerText = activeRoomCode;
 
     // Check if player has an active assigned role saved in sessionStorage for this exact room!
@@ -10328,6 +10815,19 @@ function updatePlayerConnBadge(isConnected, message) {
 }
 
 function beginJoinIntent() {
+  if (!document.getElementById('return-request-button')) {
+    const b = document.createElement('button');
+    b.id = 'return-request-button';
+    b.type = 'button';
+    b.className = 'community-button';
+    b.textContent = 'ขอเชื่อมกลับเป็นผู้เล่นเดิม';
+    b.onclick = () => {
+      myPlayerName =
+        document.getElementById('player-name-input-field').value.trim() || myPlayerName;
+      requestManualReturn();
+    };
+    document.getElementById('btn-player-join').after(b);
+  }
   const restoreAdmission = joinWasAdmitted || !!myAssignedRole || recoveryAdmittedCache();
   joinIntent = true;
   joinAdmitted = false;
@@ -10419,12 +10919,13 @@ function moveLobbyPlayer(playerId, direction) {
 }
 
 function sendPlayerJoinMessage() {
+  if (recoveryState?.manualHold) return;
   if (!joinIntent || !myPlayerName || !activeRoomCode) return;
   broadcastMessage({
-    type: 'PLAYER_JOIN',
+    type: returnRequestMode ? 'RETURN_REQUEST' : 'PLAYER_JOIN',
     roleSchemaVersion: 2,
     room: activeRoomCode,
-    id: myDeviceId,
+    id: returnEndpointId || myDeviceId,
     name: myPlayerName,
     requestId: joinRequestId
   });
@@ -10455,7 +10956,7 @@ function broadcastMessage(data) {
   // 2. WebRTC PeerJS DataChannel
   if (isMod) {
     Object.values(connectedPeers).forEach((conn) => {
-      if (conn && conn.open) {
+      if (conn && conn.open && !conn.wwPendingReturn) {
         try {
           conn.send(transferStamp(data));
         } catch (e) {
@@ -10477,6 +10978,7 @@ function broadcastMessage(data) {
 // INDEX: Core / Incoming network messages
 function handleIncomingMessage(data, conn) {
   if (transferReceive(data, conn)) return;
+  if (returnReceive(data, conn)) return;
   if (!data || data.room !== activeRoomCode) return;
   if (data.type === 'VICTORY_RESULT') {
     victoryReceive(data, conn);
@@ -11160,6 +11662,7 @@ function simulatePlayerBot(batch = false) {
 }
 
 function updateModLobbyUI() {
+  renderReturnManagement();
   if (isMod) communityPublish();
   const total = getTotalPlayersCount();
   const current = joinedPlayers.length;
@@ -11215,10 +11718,53 @@ function cancelRoomAndBack() {
 // ---------------------------------------------
 // STEP 3: PLAYER JOIN & WAITING ROOM
 // ---------------------------------------------
+// Text (not number) preserves leading zeros. Never strip/truncate malformed codes.
+(function () {
+  const input = document.getElementById('manual-room-input');
+  const validate = () =>
+    input.setAttribute(
+      'aria-invalid',
+      String(input.hasAttribute('data-invalid-paste') || !/^[0-9]{4}$/.test(input.value))
+    );
+  input.addEventListener('input', () => {
+    input.removeAttribute('data-invalid-paste');
+    validate();
+  });
+  input.addEventListener('paste', (event) => {
+    if (!event.clipboardData) return;
+    event.preventDefault();
+    const pasted = event.clipboardData.getData('text');
+    const canonical = normalizeJoinRoom(pasted);
+    // Full valid room codes replace the field; invalid paste remains visible and fails join.
+    input.toggleAttribute('data-invalid-paste', !canonical);
+    input.value = canonical ? canonical.slice(3) : pasted;
+    validate();
+  });
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.isComposing) {
+      event.preventDefault();
+      joinManualRoom();
+    }
+  });
+})();
+
+function normalizeJoinRoom(value) {
+  const s = String(value || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[–—]/g, '-');
+  const m = /^(?:WW[ -]?)?([0-9]{4})$/.exec(s);
+  return m ? 'WW-' + m[1] : '';
+}
 function joinManualRoom() {
-  const input = document.getElementById('manual-room-input').value.trim().toUpperCase();
+  const roomField = document.getElementById('manual-room-input');
+  const input =
+    !roomField.hasAttribute('data-invalid-paste') && /^[0-9]{4}$/.test(roomField.value)
+      ? normalizeJoinRoom('WW-' + roomField.value)
+      : '';
+  roomField.setAttribute('aria-invalid', String(!input));
   if (!input) {
-    alert('กรุณากรอกรหัสห้อง');
+    alert('กรุณากรอกเลขรหัสห้อง 4 หลัก หลัง WW-');
     return;
   }
   activeRoomCode = input;
@@ -11252,6 +11798,11 @@ function joinManualRoom() {
 }
 
 function submitPlayerJoin() {
+  if (recoveryState) {
+    recoveryState.manualHold = false;
+    recoveryState.dataAttempt = 0;
+    recoveryState.signalAttempt = 0;
+  }
   if (joinIntent) return;
   const name = document.getElementById('player-name-input-field').value.trim();
   if (!name) {
@@ -14073,7 +14624,7 @@ function resetGame() {
     autoStartTimer = null;
   }
   const ivoryRules = typeof ivoryEndRound === 'function' ? ivoryEndRound() : undefined;
-  const { selectedRoles, pendingDrunkRole, offlineGame, players } = gameState;
+  const { selectedRoles, pendingDrunkRole, offlineGame, players, endpointBindings } = gameState;
   gameState = {
     roleSchemaVersion: 2,
     selectedRoles: [],
@@ -14095,6 +14646,8 @@ function resetGame() {
     nightKilled: [],
     lastNightResultText: '- เริ่มต้นเกมคืนแรก -'
   };
+  if (endpointBindings) gameState.endpointBindings = endpointBindings;
+  returnPending.clear();
   if (ivoryRules) gameState.ivoryLobby = ivoryRules;
   gameState.selectedRoles = selectedRoles;
   gameState.pendingDrunkRole = pendingDrunkRole;
@@ -23285,6 +23838,8 @@ function addedAssassinWakeRequests() {
       'bg-slate-800 border border-slate-700 rounded-xl p-3 space-y-2'
     );
     box.dataset.addedPanel = '1';
+    box.id = 'mod-secret-relationships';
+    box.dataset.priority = '10000';
     box.append(summaryNode('h3', 'ข้อมูลลับ Mod — ความสัมพันธ์ / ภาพลวง'));
     if (typeof nightIntentEditing === 'function' && nightIntentEditing())
       box.append(
@@ -25116,7 +25671,7 @@ const ADDED_ORDER_BASE = {
   mae_nak: 6.2,
   beholder: 80,
   mason: 80.1,
-  soothsayer: 54.9,
+  soothsayer: 79.9,
   mountain_wolf: 9.1,
   sea_ogress: 29,
   ramasun: 30.7,
@@ -25144,7 +25699,6 @@ function addedCanonicalPriority(role, actor, setup) {
     ADDED_ORDER_BASE[role] ??
     NIGHT_ROLE_META[role]?.[gameState.dayCount === 1 ? 'first' : 'later'] ??
     (ADDED_CONFIG[role] ? 45 : 80);
-  if (role === 'soothsayer') return 654.9;
   if (
     gameState.dayCount === 1 &&
     (setup === true || (setup !== false && ADDED_FIRST_NIGHT_ROLES.has(role)))
@@ -26199,13 +26753,26 @@ async function modCheckpointRestore(expectedRoom = '') {
           resumePreviousTab: e.snapshot.authority.tab
         };
     delete authority.state;
-    const snapshot = modCheckpointRebase(e.snapshot, authority),
-      digest = await modCheckpointDigest(snapshot);
+    delete authority.endpointBindings;
+    const snapshot = modCheckpointRebase(e.snapshot, authority);
+    if (record.endpointBindings)
+      snapshot.game.endpointBindings = transferClone(
+        returnValidateBindings(record.endpointBindings)
+      );
+    const digest = await modCheckpointDigest(snapshot);
     // Recheck after asynchronous work. No Peer is created until all durable writes succeed.
     const fresh = modCheckpointOwner(e.snapshot);
     if (!transferSame(fresh, record) || fresh.tab !== record.tab)
       throw Error('เจ้าของห้องเปลี่ยนระหว่างกู้คืน');
-    transferWrite('room:' + snapshot.room, { ...authority, state: 'active' });
+    transferWrite('room:' + snapshot.room, {
+      ...authority,
+      state: 'active',
+      endpointBindings: snapshot.game.endpointBindings || {
+        aliases: {},
+        revoked: {},
+        suspended: {}
+      }
+    });
     modCheckpointStorage(MOD_CHECKPOINT_KEY, { v: 1, snapshot, digest });
     transferWrite('pin:' + snapshot.room, authority);
     transferWrite('retired:' + record.instance + ':' + e.snapshot.authority.generation, {
@@ -26817,7 +27384,13 @@ function soothsayerConfirm(p) {
   return true;
 }
 function renderSoothsayerPanel(host, p) {
-  const { box, body } = nativeInformationPanelShell(host, p, 'soothsayer', 'addedPanel');
+  const { box, body } = nativeInformationPanelShell(
+    host,
+    p,
+    'soothsayer',
+    'addedPanel',
+    'beholder'
+  );
   box.dataset.priority = String(addedCanonicalPriority('soothsayer', p));
   nativePairInformationBody(body, p, 'soothsayer', {
     available: () => soothsayerEditable(p),
@@ -28875,7 +29448,7 @@ function reviewPart1Action(box, p, kind, count, label, options = {}) {
     selects = [];
   const mountain = role === 'mountain_wolf',
     attack = role === 'ramasun',
-    skill = role === 'chalawan' || role === 'sea_ogress';
+    skill = role === 'chalawan' || (role === 'sea_ogress' && kind !== 'beloved');
   if (mountain || attack) count = 1;
   for (let i = 0; i < count; i++) {
     const candidates = mountain
@@ -29083,6 +29656,7 @@ function installReviewPart1() {
 
 // Cumulative 24 December review. Keep native controls and the night transaction boundary.
 const REVIEW_AUTO_LABELS = {
+  jatayu: 'เลือกคนที่จะเฝ้า',
   mermaid: 'เลือกคนที่ยอมตายแทนได้',
   hanuman: 'เลือกคนที่สะกดรอย',
   mekhala: 'เลือกผู้ที่จะส่องผ่านมณีแก้ว',
@@ -29574,6 +30148,116 @@ function thaiAbilityCard(info) {
     myAssignedRole = thaiAbilityCard(myAssignedRole);
 })();
 
+// Read-only projection of the existing status renderer; never rerender gameplay to open it.
+function openModStatusPopup(trigger) {
+  if (!modTrackingAllowed()) return;
+  let d = document.getElementById('mod-status-popup');
+  if (!d) {
+    d = summaryNode('section');
+    d.id = 'mod-status-popup';
+    d.setAttribute('role', 'dialog');
+    d.setAttribute('aria-labelledby', 'mod-status-title');
+    const header = summaryNode('header'),
+      title = summaryNode('h2', 'สถานะผู้เล่นทั้งหมด');
+    title.id = 'mod-status-title';
+    const close = communityButton('ปิด', () => {
+      d.hidden = true;
+      d.returnFocus?.focus({ preventScroll: true });
+    });
+    header.append(title, close);
+    d.list = summaryNode('div', undefined, 'space-y-2');
+    d.list.id = 'mod-status-rows';
+    d.append(header, d.list);
+    d.closeButton = close;
+    d.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        close.onclick();
+      }
+      if (e.key === 'Tab') {
+        const buttons = [...d.querySelectorAll('button')];
+        if (e.shiftKey && document.activeElement === buttons[0]) {
+          e.preventDefault();
+          buttons.at(-1).focus();
+        } else if (!e.shiftKey && document.activeElement === buttons.at(-1)) {
+          e.preventDefault();
+          buttons[0].focus();
+        }
+      }
+    });
+    document.body.append(d);
+  }
+  d.returnFocus = trigger || document.activeElement;
+  d.hidden = false;
+  renderModStatusPopup();
+  d.closeButton.focus({ preventScroll: true });
+}
+function renderModStatusPopup() {
+  const d = document.getElementById('mod-status-popup');
+  if (!d?.list) return;
+  if (!modTrackingAllowed()) {
+    d.hidden = true;
+    d.list.replaceChildren();
+    return;
+  }
+  if (d.hidden) return;
+  const source = document.getElementById('player-status-list');
+  if (!source) return;
+  const signature = source.innerHTML;
+  if (signature === d.signature) return;
+  d.signature = signature;
+  const scroll = d.list.scrollTop,
+    focused = document.activeElement?.dataset?.playerIndex;
+  const rows = [...source.children].map((row) => {
+    const copy = row.cloneNode(true);
+    for (const e of [copy, ...copy.querySelectorAll('*')]) {
+      for (const attr of [...e.attributes])
+        if (attr.name.startsWith('on') || attr.name === 'id') e.removeAttribute(attr.name);
+      e.onclick = null;
+    }
+    for (const e of copy.querySelectorAll('input,textarea,select')) {
+      const text = summaryNode('span', e.value || '', e.className);
+      e.replaceWith(text);
+    }
+    for (const b of copy.querySelectorAll('button')) {
+      if (b.classList.contains('mod-role-preview')) {
+        const name = gameState.players[Number(b.dataset.playerIndex)];
+        b.onclick = () => {
+          if (!modTrackingAllowed() || !gameState.players.includes(name)) return;
+          const roles = modStatusRoles(name),
+            selected = b.dataset.statusRole || roles.current;
+          if (![roles.initial, roles.current].includes(selected)) return;
+          summaryRoleCard(selected);
+          const role = document.getElementById('summary-role-card');
+          role?.addEventListener(
+            'close',
+            () => {
+              if (!d.hidden)
+                (
+                  [
+                    ...d.list.querySelectorAll(
+                      '[data-player-index="' + b.dataset.playerIndex + '"]'
+                    )
+                  ].find((x) => x.dataset.statusRole === b.dataset.statusRole) || d.closeButton
+                ).focus({ preventScroll: true });
+            },
+            { once: true }
+          );
+        };
+      } else {
+        const badge = summaryNode('span', undefined, b.className);
+        badge.innerHTML = b.innerHTML;
+        b.replaceWith(badge);
+      }
+    }
+    return copy;
+  });
+  d.list.replaceChildren(...rows);
+  d.list.scrollTop = scroll;
+  if (focused != null)
+    d.list.querySelector('[data-player-index="' + focused + '"]')?.focus({ preventScroll: true });
+}
+
 // Mod narration only: read committed results, never execute an inspection or roll.
 const MOD_INSPECTION_ROLES = [
   'seer',
@@ -29865,6 +30549,10 @@ function renderModNavigation() {
   ]) {
     const b = addedButton(label, () => {
       if (!isMod) return;
+      if (id === 'player-status-list') {
+        openModStatusPopup(b);
+        return;
+      }
       const target = document.getElementById(id);
       target?.scrollIntoView({ block: 'start', behavior: 'auto' });
       target?.setAttribute('tabindex', '-1');
@@ -29877,6 +30565,11 @@ function renderModNavigation() {
 }
 function renderModTrackingResults() {
   renderModNavigation();
+  renderModStatusPopup();
+  renderReturnManagement();
+  const secret = document.getElementById('mod-secret-relationships'),
+    actions = document.getElementById('actions-container');
+  if (secret && actions) actions.after(secret);
   document.getElementById('mod-tracking-results')?.remove();
   if (!modTrackingAllowed()) return;
   const host = document.getElementById('actions-container');
@@ -29898,7 +30591,7 @@ function renderModTrackingResults() {
   box.append(
     summaryNode(
       'h4',
-      '🔎 ผลสะกดรอย/ตรวจสอบ/เฝ้า — เฉพาะ Mod',
+      '🔎 ผลสะกดรอย/ตรวจสอบ/เฝ้า',
       'text-sm font-semibold text-amber-400 border-b border-slate-700 pb-2'
     )
   );
@@ -29956,6 +30649,8 @@ function renderModTrackingResults() {
     box.append(item);
   }
   host.after(box);
+  const relationships = document.getElementById('mod-secret-relationships');
+  if (relationships) box.after(relationships);
 }
 (function installModTrackingResults() {
   // These results used to flow into player cards automatically. Keep committed engine data
