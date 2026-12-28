@@ -1513,10 +1513,10 @@ body>header {
   z-index: 20 !important;
 }
 #sync-floating {
-  position: fixed;
-  right: 1rem;
-  bottom: max(1rem,env(safe-area-inset-bottom));
-  z-index: 30;
+  position: static;
+  min-height: 44px;
+  height: 44px;
+  white-space: nowrap;
   background: #0f172a;
   border: 1px solid #475569;
   border-radius: .75rem;
@@ -1531,7 +1531,7 @@ body>header {
 #sync-dashboard {
   position: fixed;
   right: 1rem;
-  bottom: 4.5rem;
+  bottom: calc(4.5rem + env(safe-area-inset-bottom,0px));
   z-index: 40;
   width: min(1080px,calc(100vw - 2rem));
   overflow: auto;
@@ -2766,16 +2766,24 @@ select.master-target-select,#actions-checklist [data-panel-role="prairie_wolf"] 
   min-height: 44px;
   padding: 8px 12px;
 }
-#mod-navigation {
+#mod-utility-dock {
   position: fixed;
-  left: max(12px,env(safe-area-inset-left));
-  bottom: calc(4.5rem + env(safe-area-inset-bottom,0px));
-  z-index: 25;
+  right: max(12px,env(safe-area-inset-right,0px));
+  bottom: calc(12px + env(safe-area-inset-bottom,0px));
+  z-index: 30;
   display: flex;
+  align-items: center;
   gap: 8px;
   max-width: calc(100vw - 24px);
 }
+#mod-navigation {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 #mod-navigation button {
+  width: 44px;
+  height: 44px;
   min-width: 44px;
   min-height: 44px;
   margin: 0;
@@ -2924,19 +2932,13 @@ select.master-target-select,#actions-checklist [data-panel-role="prairie_wolf"] 
   flex-wrap: wrap;
 }
 
-/* Two independent bottom rows keep navigation clear of connection control. */
-#mod-navigation {
-  bottom: calc(4.5rem + env(safe-area-inset-bottom,0px));
-  flex-direction: row;
-  align-items: center;
-}
 #mod-status-popup {
   position: fixed;
   z-index: 40;
   right: 1rem;
-  bottom: calc(8rem + env(safe-area-inset-bottom,0px));
+  bottom: calc(4.5rem + env(safe-area-inset-bottom,0px));
   width: min(44rem,calc(100vw - 2rem));
-  max-height: calc(100dvh - 10rem);
+  max-height: calc(100dvh - 5.5rem - env(safe-area-inset-bottom,0px) - env(safe-area-inset-top,0px));
   display: flex;
   flex-direction: column;
   background: #0f172a;
@@ -2975,24 +2977,139 @@ select.master-target-select,#actions-checklist [data-panel-role="prairie_wolf"] 
   overflow-wrap: anywhere;
   min-height: 32px;
 }
-.return-row {
+.mod-status-note {
+  margin: .35rem 0 0;
+  color: #cbd5e1;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#mod-status-rows>div {
+  align-items: flex-start;
+  gap: 8px;
+}
+#mod-status-rows>div>div {
+  min-width: 0;
+}
+#mod-status-rows .mod-role-chain {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
+  gap: 4px;
+}
+#sync-dashboard header .mod-popup-close,#mod-status-popup header .mod-popup-close {
+  box-sizing: border-box;
+  flex: 0 0 64px;
+  width: 64px;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #475569;
+  border-radius: 10px;
+  background: #1e293b;
+  color: #e2e8f0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.mod-popup-close:focus-visible,#sync-floating:focus-visible {
+  outline: 2px solid #7dd3fc;
+  outline-offset: 3px;
+}
+#mod-utility-dock button:active,.mod-popup-close:active {
+  transform: scale(.97);
+}
+.mod-management-panel {
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 1rem 0 0;
+  padding: 1rem;
+  border: 1px solid #475569;
+  border-radius: .75rem;
+  background: #1e293b;
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  display: grid;
+  gap: .75rem;
+  overflow-wrap: anywhere;
+}
+.mod-management-panel>h3 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+  font-weight: 600;
+}
+.mod-management-panel .mod-management-hint {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.mod-management-panel button,.mod-management-panel input,.mod-management-panel select {
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 400;
+  min-width: 0;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+.mod-management-panel input {
+  width: 100%;
+}
+.mod-management-panel button:focus-visible,.mod-management-panel input:focus-visible,.mod-management-panel select:focus-visible {
+  outline: 2px solid #7dd3fc;
+  outline-offset: 3px;
+}
+.return-row {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto;
+  align-items: center;
   gap: 8px;
-  padding: 8px 0;
+  padding: 10px 0;
+  border-bottom: 1px solid #334155;
 }
 .return-row>span {
-  flex: 1;
-  min-width: 100px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .return-row select {
-  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
   background: #0f172a;
   color: #e2e8f0;
+  border: 1px solid #475569;
+  border-radius: 8px;
+  padding: 6px;
 }
-.return-row button {
+.return-actions {
+  display: flex;
+  gap: 8px;
+}
+.return-actions button {
   min-height: 44px;
+  white-space: nowrap;
+  margin: 0;
+}
+@media (max-width:640px) {
+  .return-row {
+    grid-template-columns: minmax(0,1fr);
+  }
+  .return-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .return-actions button {
+    padding: 8px 6px;
+  }
 }
 [data-review-skill=icy-blue] {
   background: #bae6fd;
@@ -6837,6 +6954,16 @@ function syncMakeRow(p) {
   row.append(identity, ...statuses, send);
   return { row, name, statuses, age, send };
 }
+// One fixed owner for the Mod utility controls, independent of screen rerenders.
+function modUtilityDock() {
+  let dock = document.getElementById('mod-utility-dock');
+  if (!dock) {
+    dock = communityNode('div');
+    dock.id = 'mod-utility-dock';
+    document.body.append(dock);
+  }
+  return dock;
+}
 function renderSyncDashboard() {
   if (typeof document === 'undefined' || !document.body) return;
   if (typeof renderPlayerConnectionStrip === 'function') renderPlayerConnectionStrip();
@@ -6852,7 +6979,9 @@ function renderSyncDashboard() {
       panel.closeButton.focus();
     });
     floating.id = 'sync-floating';
-    document.body.append(floating);
+    floating.setAttribute('aria-label', 'การเชื่อมต่อและการรับข้อมูล');
+    floating.title = 'การเชื่อมต่อและการรับข้อมูล';
+    modUtilityDock().append(floating);
   }
   floating.hidden = !modVisible;
   if (!panel) {
@@ -6869,6 +6998,7 @@ function renderSyncDashboard() {
       panel.hidden = true;
       floating.focus();
     });
+    panel.closeButton.classList.add('mod-popup-close');
     panel.filter = communityButton('ทั้งหมด', () => {
       panel.attentionOnly = !panel.attentionOnly;
       panel.filter.textContent = panel.attentionOnly ? 'ต้องดูแล' : 'ทั้งหมด';
@@ -8007,7 +8137,6 @@ function victoryControl(result) {
     const timer = document.getElementById('timer-card');
     if (timer) timer.before(panel);
     else document.getElementById('gameplay-screen').append(panel);
-    renderReturnManagement();
   }
   panel.hidden = !isMod || !result;
   const view = victoryPresentation(result, snapshot);
@@ -8604,18 +8733,19 @@ function returnReceive(data, conn) {
 }
 function renderReturnManagement() {
   const prior = document.getElementById('manual-return-panel'),
-    choices = prior?.querySelectorAll
-      ? [...prior.querySelectorAll('select')].map((s) => s.value)
-      : [];
+    choices = new Map(
+      prior ? [...prior.querySelectorAll('select')].map((s) => [s.dataset.playerId, s.value]) : []
+    );
   prior?.remove();
   if (!isMod || !transferCanMutate() || gameState.offlineGame) return;
-  const host =
-    document.getElementById('ww-seating-panel') || document.getElementById('screen-mod-lobby');
+  const seat = isGameStarted ? document.getElementById('ww-seating-panel') : null;
+  const host = isGameStarted ? seat?.parentElement : document.getElementById('screen-mod-lobby');
   if (!host) return;
   const panel = communityNode('section');
   panel.id = 'manual-return-panel';
+  panel.className = 'mod-management-panel';
   panel.append(communityNode('h3', 'การเชื่อมต่อผู้เล่นเดิม'));
-  for (const [index, p] of joinedPlayers.entries()) {
+  for (const p of joinedPlayers) {
     const row = communityNode('div', undefined, 'return-row'),
       online = Object.values(connectedPeers).some((c) => c.open && c.wwPlayerId === p.id);
     row.append(communityNode('span', p.name + ' · ' + (online ? 'ออนไลน์' : 'ออฟไลน์')));
@@ -8630,15 +8760,18 @@ function renderReturnManagement() {
         o.value = q.id;
         select.append(o);
       }
-    select.value = choices[index] || '';
-    row.append(
-      select,
+    select.dataset.playerId = p.id;
+    select.value = choices.get(p.id) || '';
+    const actions = communityNode('div', undefined, 'return-actions');
+    actions.append(
       communityButton('เชื่อมกลับ', () => returnApprove(select.value, p.id)),
       communityButton('ตัดการเชื่อมต่อ', () => returnDisconnect(p.id), !online)
     );
+    row.append(select, actions);
     panel.append(row);
   }
-  host.append(panel);
+  if (seat) seat.after(panel);
+  else host.append(panel);
 }
 function requestManualReturn() {
   if (isMod || !activeRoomCode) return;
@@ -15669,12 +15802,12 @@ function renderTravelerControls() {
     if (!list) return;
     const panel = document.createElement('div');
     panel.id = 'ww-seating-panel';
-    panel.className = 'p-3 border border-slate-600 rounded-xl space-y-2 text-sm';
+    panel.className = 'mod-management-panel';
     const title = document.createElement('h3');
     title.textContent = 'ลำดับที่นั่ง';
     panel.append(title);
     const hint = document.createElement('p');
-    hint.className = 'text-xs text-slate-400';
+    hint.className = 'mod-management-hint';
     hint.textContent =
       'เรียงรอบวง: เลขก่อนหน้า = ขวา เลขถัดไป = ซ้าย (วนหัวท้าย) • เก็บที่นั่งผู้ตาย • ระเบิด จะแนะนำคนที่ยังมีชีวิตข้างถัดไปตามกติกาเดิม Mod ยืนยันเป้าหมายเอง';
     panel.append(hint);
@@ -15682,7 +15815,7 @@ function renderTravelerControls() {
       const row = document.createElement('div');
       row.className = 'grid items-center gap-2';
       row.style.gridTemplateColumns = draft
-        ? 'minmax(0, 1fr) 28px 28px 64px 48px'
+        ? 'minmax(0, 1fr) 44px 44px 56px 60px'
         : 'minmax(0, 1fr)';
       const name = document.createElement('span');
       name.style.minWidth = '0';
@@ -15742,6 +15875,7 @@ function renderTravelerControls() {
       });
     }
     document.getElementById('gameplay-screen').append(panel);
+    renderReturnManagement();
   }
   renderPlayerStatusList = function () {
     recordDeathPowers();
@@ -30164,6 +30298,7 @@ function openModStatusPopup(trigger) {
       d.hidden = true;
       d.returnFocus?.focus({ preventScroll: true });
     });
+    close.classList.add('mod-popup-close');
     header.append(title, close);
     d.list = summaryNode('div', undefined, 'space-y-2');
     d.list.id = 'mod-status-rows';
@@ -30216,7 +30351,16 @@ function renderModStatusPopup() {
       e.onclick = null;
     }
     for (const e of copy.querySelectorAll('input,textarea,select')) {
-      const text = summaryNode('span', e.value || '', e.className);
+      const value = e.value || '';
+      if (!value.trim()) {
+        e.remove();
+        continue;
+      }
+      const text = summaryNode('p', value, 'mod-status-note');
+      text.setAttribute(
+        'aria-label',
+        e.getAttribute('aria-label') || e.getAttribute('placeholder') || 'บันทึกผู้เล่น'
+      );
       e.replaceWith(text);
     }
     for (const b of copy.querySelectorAll('button')) {
@@ -30538,14 +30682,14 @@ function renderModNavigation() {
     old?.remove();
     return;
   }
-  const host = document.getElementById('gameplay-screen');
-  if (!host || old) return;
+  const host = modUtilityDock();
+  if (old) return;
   const nav = summaryNode('nav');
   nav.id = 'mod-navigation';
   nav.setAttribute('aria-label', 'ทางลัดผู้ดำเนินเกม');
   for (const [label, id] of [
     ['⬆️', 'gameplay-screen'],
-    ['👥 สถานะผู้เล่นทั้งหมด', 'player-status-list']
+    ['👥', 'player-status-list']
   ]) {
     const b = addedButton(label, () => {
       if (!isMod) return;
@@ -30558,10 +30702,12 @@ function renderModNavigation() {
       target?.setAttribute('tabindex', '-1');
       target?.focus({ preventScroll: true });
     });
-    b.setAttribute('aria-label', id === 'gameplay-screen' ? 'ไปด้านบน' : label);
+    const title = id === 'gameplay-screen' ? 'ไปด้านบน' : 'สถานะผู้เล่นทั้งหมด';
+    b.setAttribute('aria-label', title);
+    b.title = title;
     nav.append(b);
   }
-  host.append(nav);
+  host.prepend(nav);
 }
 function renderModTrackingResults() {
   renderModNavigation();
