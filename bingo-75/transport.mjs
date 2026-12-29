@@ -1,0 +1,13 @@
+// PeerJS data channels; the authenticated connection, never a command field, selects the player.
+export const PEER_OPTIONS={debug:1,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}]}};
+export class HostTransport {
+ constructor(party,onChange=()=>{}){this.party=party;this.connections=new Map();this.onChange=onChange;}
+ attach(conn){let identity=null;let count=0;let windowAt=Date.now();conn.on('data',m=>{try{if(!m||typeof m!=='object'||JSON.stringify(m).length>2048)throw Error('Invalid message');if(Date.now()-windowAt>1000){count=0;windowAt=Date.now();}if(++count>40)throw Error('Too many commands');if(m.party!==this.party.id)throw Error('Wrong party');if(m.type==='ping'){conn.send({type:'pong',echo:m.sent,serverNow:this.party.now()});return;}if(m.type==='hello'){this.party.hello(m.id,m.name);identity=m.id;const old=this.connections.get(identity);this.connections.set(identity,conn);if(old&&old!==conn)old.close();}else{if(!identity||this.connections.get(identity)!==conn)throw Error('Identify this connection first');this.party.command(identity,m);}this.broadcast();}catch(e){conn.send({type:'error',message:e.message});}});conn.on('close',()=>{if(this.connections.get(identity)===conn)this.connections.delete(identity);});conn.on('error',()=>{});}
+ broadcast(){for(const [id,c] of this.connections){if(c.open)try{c.send({type:'state',state:this.party.snapshot(id)});}catch{}}this.onChange(this.party.snapshot());}
+}
+export class ClientTransport {
+ constructor(party,identity,{state=()=>{},status=()=>{},error=()=>{},clock=()=>{}}={}){Object.assign(this,{party,identity,state,status,error,clock});this.conn=null;this.lastSeen=0;this.revision=-1;}
+ attach(conn){this.conn=conn;this.status('Connecting to Mod…');conn.on('open',()=>{if(this.conn!==conn)return;conn.send({type:'hello',party:this.party,...this.identity});this.ping();});conn.on('data',m=>{if(this.conn!==conn)return;if(m.type==='state'&&m.state.party===this.party){this.lastSeen=Date.now();this.status('Connected to Mod');if(m.state.revision!==this.revision){this.revision=m.state.revision;this.state(m.state);}}if(m.type==='error')this.error(m.message);if(m.type==='pong')this.clock(m.serverNow-(m.echo+Date.now())/2);});conn.on('close',()=>{if(this.conn===conn)this.status('Mod disconnected — reconnecting. Your sheet is retained.');});conn.on('error',()=>this.status('Connection failed — retrying.'));}
+ send(type,room,extra={}){if(!this.conn?.open)throw Error('Mod disconnected. Reconnect before playing.');this.conn.send({type,party:this.party,room,...extra});}
+ ping(){if(this.conn?.open)this.conn.send({type:'ping',party:this.party,sent:Date.now()});}
+}
