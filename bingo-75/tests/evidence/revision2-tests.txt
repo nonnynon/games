@@ -1,0 +1,39 @@
+✔ winning line 1 (0.430917ms)
+✔ winning line 2 (0.050125ms)
+✔ winning line 3 (0.045542ms)
+✔ winning line 4 (0.052333ms)
+✔ winning line 5 (0.15375ms)
+✔ winning line 6 (0.073917ms)
+✔ winning line 7 (0.051084ms)
+✔ winning line 8 (0.051875ms)
+✔ winning line 9 (0.353667ms)
+✔ winning line 10 (0.0895ms)
+✔ winning line 11 (0.059458ms)
+✔ winning line 12 (0.042584ms)
+✔ no big corners / small corners / undrawn or unmarked wins (0.067708ms)
+✔ 1000 boards have correct columns, unique numbers and FREE (5.166667ms)
+✔ 75 draws without replacement and exhaustion (0.213333ms)
+✔ reroll unlimited while waiting, countdown lock and late join (0.420292ms)
+✔ mark authority validates draw, index and room (0.074375ms)
+✔ claim time, snapshots, cumulative popup, idempotency and award (0.331542ms)
+✔ auto due race blocked by claim and explicit resume only (0.049ms)
+✔ reconnect exact board and marks; two rooms same party/name no autojoin (0.133292ms)
+✔ one waiting room; scope and party capacity (0.04475ms)
+✔ public claims never leak reconnect bearer identity; public award reference works (0.06175ms)
+✔ durable exact sheet, deck, marks, claims, serial and paused auto restore (2.114458ms)
+✔ restore never auto resumes or skips a partially elapsed countdown (0.194167ms)
+✔ storage rejection rolls back nested auto tick, draw, hello and mark (0.375166ms)
+✔ transport state acknowledges only committed identity and sheet (0.267875ms)
+✔ separate workers: persistent party, explicit room join, reconnect and stale scope rejection (80.263833ms)
+✔ transport cannot select another identity through command field; anonymous and malformed rejected (0.222458ms)
+✔ UI lobby, waiting sheet, locked sheet, history above sheet, disconnect state (2.716625ms)
+✔ UI claim popup on all roles, cumulative list and close/idempotent/reopen behavior (8.275834ms)
+✔ UI interval survives heartbeat and mark sends explicit state (0.492084ms)
+ℹ tests 31
+ℹ suites 0
+ℹ pass 31
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 159.238417

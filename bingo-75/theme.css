@@ -1,0 +1,40 @@
+/* Adapted from ../bingo/index.html; original file remains untouched. */
+    :root {
+      --neon-cyan: #00f0ff;
+      --neon-magenta: #ff007f;
+      --neon-yellow: #ffd700;
+      --neon-green: #00ff66;
+      --neon-purple: #ff8c38;
+      --neon-orange: #ff5500;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Prompt', sans-serif;
+      background-color: #07040d;
+      color: #f8fafc;
+      overflow-x: hidden;
+      min-height: 100vh;
+      min-height: 100dvh;
+    }
+
+    .font-digital {
+      font-family: 'Orbitron', monospace;
+    }
+
+    /* Ambient Cyber Neon Background */
+    .neon-bg {
+      background: radial-gradient(circle at 50% 15%, #102839 0%, #07121b 50%, #04090e 100%);
+    }
+
+    .cyber-grid {
+      background-image: 
+        linear-gradient(rgba(0, 240, 255, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 0, 127, 0.05) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+
